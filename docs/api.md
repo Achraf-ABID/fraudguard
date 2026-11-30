@@ -1,0 +1,295 @@
+# Contrat de l'API FraudGuard (M2-02)
+
+> Référence commune pour M2 (API), M4 (site web) et M5 (data science).
+> Toute modification passe par une Pull Request qui prévient toute l'équipe.
+> La documentation interactive est générée par FastAPI sur `/docs` (OpenAPI) ; en cas d'écart, **ce fichier fait foi** jusqu'à mise à jour.
+
+## 1. Règles communes
+
+### 1.1 Adresse et format
+- Adresse locale : `http://localhost:8000` · en ligne : `https://fraudguard.<domaine>` (M2-13).
+- Corps des requêtes et des réponses en **JSON UTF-8**, sauf `/upload` (fichier CSV) et `/metrics` (texte Prometheus).
+- Dates : **ISO 8601 UTC** (`2026-11-30T14:05:00Z`) dans les réponses ; `event_time` reste en millisecondes, comme dans le contrat Avro.
+- Montants : nombre décimal en dollars (comme Sparkov).
+
+### 1.2 Authentification
+- Chaque appel (sauf `/health` et `/metrics`) envoie `Authorization: Bearer <jeton Keycloak>`.
+- Le jeton est vérifié par `api/auth.py` : signature, émetteur `…/realms/fraudguard`, audience `fraudguard-api`, expiration, `tenant_id` présent.
+- Jeton absent, invalide ou expiré → **401**. Rôle insuffisant → **403**.
+
+### 1.3 Rôles
+| Rôle | Peut |
+|---|---|
+| `testeur` | tester, scénarios, import, lire alertes et indicateurs, fiches **masquées** |
+| `analyste` | + traiter les alertes, bloquer une carte, fiches masquées **avec motif obligatoire** |
+| `superviseur` | + fiches complètes, audit, RGPD, réglage des seuils |
+| `admin` | supervision et comptes uniquement : **aucune donnée client** |
+
+Hiérarchie : `testeur` < `analyste` < `superviseur`. `admin` est hors hiérarchie.
+Dans les tableaux, « testeur+ » signifie testeur, analyste ou superviseur.
+
+### 1.4 Isolation par banque
+- Le `tenant_id` vient **uniquement du jeton**, jamais d'un paramètre.
+- Chaque requête SQL, Redis, MongoDB et Neo4j est filtrée par ce `tenant_id`.
+- Une ressource d'une autre banque renvoie **404** (et non 403) pour ne pas révéler son existence.
+- Format des identifiants de banque : minuscules et tirets, ex. `banque-demo` (valeur des comptes de test Keycloak).
+
+### 1.5 Masquage (fait par l'API, jamais par le site)
+Une donnée non autorisée **ne quitte pas le serveur** : le champ est masqué ou vaut `null`.
+
+| Champ | testeur | analyste | superviseur | admin |
+|---|---|---|---|---|
+| `nom`, `prenom` | `J. D***` | `J. D***` | complet | 403 |
+| `adresse` | `null` | ville seulement | complète | 403 |
+| `date_naissance` | tranche d'âge (`30-39`) | âge (`34`) | complète | 403 |
+| `metier` | `null` | `null` | visible | 403 |
+| numéro de carte | `**** 1234` | `**** 1234` | `**** 1234` | 403 |
+| transactions, alertes | visibles | visibles | visibles | 403 |
+
+Le `card_id` (HMAC) n'est **jamais** le numéro de carte : il peut apparaître dans les réponses.
+
+### 1.6 Journal d'audit
+Ces appels créent une ligne dans `audit_log` (utilisateur, rôle, action, objet, identifiant, motif, date, IP) :
+
+| Action | Endpoint |
+|---|---|
+| `lecture_fiche` | `GET /clients/{id}`, `GET /clients/{id}/transactions` |
+| `blocage_carte` | `POST /cards/{id}/block` |
+| `traitement_alerte` | `PATCH /alerts/{id}` |
+| `import_fichier` | `POST /upload` |
+| `export_rgpd`, `effacement_rgpd` | `POST /rgpd/{client_id}/…` |
+| `reglage_seuils` | `PUT /config/thresholds` |
+
+Le journal est **en ajout seul** (aucune mise à jour ni suppression).
+
+### 1.7 Erreurs
+Toutes les erreurs ont la même forme :
+```json
+{ "error": { "code": "carte_deja_bloquee", "message": "La carte est déjà bloquée.", "request_id": "b6f1…" } }
+```
+
+| Code HTTP | Quand |
+|---|---|
+| 400 | paramètre manquant ou incohérent (ex. motif absent pour un analyste) |
+| 401 | jeton absent, invalide ou expiré |
+| 403 | rôle insuffisant |
+| 404 | ressource inconnue **ou d'une autre banque** |
+| 409 | conflit d'état (carte déjà bloquée, alerte déjà traitée) |
+| 413 | fichier trop gros |
+| 422 | corps JSON non conforme (validation FastAPI) |
+| 429 | limite de débit dépassée (en-tête `Retry-After`) |
+| 503 | modèle ou dépendance indisponible (Redis, PostgreSQL, MLflow) |
+
+### 1.8 Pagination
+Les listes acceptent `limit` (défaut 50, max 200) et `cursor` (opaque). Réponse :
+```json
+{ "items": [ … ], "next_cursor": "eyJpZCI6…" }
+```
+`next_cursor` vaut `null` sur la dernière page.
+
+### 1.9 Limites de débit (valeurs de départ)
+| Endpoint | Limite par utilisateur |
+|---|---|
+| `POST /score` | 60 / min (le flux Kafka n'est pas concerné) |
+| `POST /upload` | 5 / min, fichier ≤ 20 Mo et ≤ 100 000 lignes |
+| autres | 120 / min |
+
+## 2. Liste des endpoints
+
+| # | Méthode | Chemin | Rôle minimum | Page du site |
+|---|---|---|---|---|
+| 1 | POST | `/score` | testeur+ | Tester, Scénarios |
+| 2 | GET | `/stats/today` | testeur+ **ou admin** | Accueil |
+| 3 | GET | `/clients?q=` | testeur+ (masqué) | Clients |
+| 4 | GET | `/clients/{id}` | testeur+ (masqué) | Clients |
+| 5 | GET | `/clients/{id}/transactions` | testeur+ | Clients |
+| 6 | GET | `/cards/{id}/profile` | testeur+ | Clients, Alertes |
+| 7 | POST | `/cards/{id}/block` | analyste | Alertes |
+| 8 | GET | `/alerts` | testeur+ | Alertes |
+| 9 | GET | `/alerts/{id}` | testeur+ | Alertes |
+| 10 | PATCH | `/alerts/{id}` | analyste | Alertes |
+| 11 | POST | `/upload` | testeur+ | Importer |
+| 12 | GET | `/graph/{id}` | testeur+ | Réseau |
+| 13 | GET | `/audit` | superviseur | Audit |
+| 14 | POST | `/rgpd/{client_id}/export` | superviseur | RGPD |
+| 15 | POST | `/rgpd/{client_id}/erase` | superviseur | RGPD |
+| 16 | GET | `/config/thresholds` | superviseur | Réglages |
+| 17 | PUT | `/config/thresholds` | superviseur | Réglages |
+| 18 | GET | `/health` | public | — |
+| 19 | GET | `/metrics` | interne (non exposé) | Supervision (Grafana) |
+
+## 3. Détail des endpoints
+
+### 1. `POST /score` — décider pour une transaction
+Entrée : les champs du contrat Avro `contracts/transaction.avsc` (même noms, mêmes types). `tenant_id` est **ignoré** s'il est fourni : c'est celui du jeton qui compte.
+```json
+{
+  "transaction_id": "2da90c7d74bd46a0caf3777415b3ebd3",
+  "card_id": "9f2c…e41",
+  "event_time": 1764510000000,
+  "amount": 42.5,
+  "category": "grocery_pos",
+  "merchant": "Rippin, Kub and Mann",
+  "merch_lat": 36.01,
+  "merch_long": -82.04,
+  "distance_km": 12.3,
+  "city_pop": 3495,
+  "schema_version": 1
+}
+```
+Sortie `200` :
+```json
+{
+  "transaction_id": "2da90c7d74bd46a0caf3777415b3ebd3",
+  "decision": "3ds",
+  "score": 0.67,
+  "seuils": { "seuil_3ds": 0.50, "seuil_refus": 0.85 },
+  "raisons": [
+    { "feature": "amount_vs_mean_30d", "impact": 0.21, "libelle": "Montant 6× supérieur à la moyenne de la carte" },
+    { "feature": "hour", "impact": 0.12, "libelle": "Paiement à 3 h du matin" },
+    { "feature": "nb_tx_1h", "impact": 0.08, "libelle": "4 paiements dans la dernière heure" }
+  ],
+  "model_version": "lightgbm-fraudguard@3",
+  "latence_ms": 18
+}
+```
+Règles :
+- `decision` ∈ `accepter` (score < `seuil_3ds`), `3ds` (score < `seuil_refus`), `refuser` (sinon).
+- Carte `bloquee` dans Redis → `refuser`, score `1.0`, raison unique `carte_bloquee`, sans appel au modèle.
+- Carte inconnue de Redis → score calculé sans historique, raison `carte_sans_historique` ajoutée.
+- Exactement **3 raisons** (SHAP), triées par impact décroissant, `libelle` lisible par un analyste.
+- Objectif : **p95 < 200 ms**.
+- Erreurs : `422` (champ manquant ou de mauvais type), `503` (modèle indisponible).
+- Le même calcul est utilisé par le consommateur Kafka `transactions` → `decisions` (M2-04) : le message publié dans `decisions` contient cette réponse + `tenant_id` + `card_id`.
+
+### 2. `GET /stats/today` — chiffres du jour
+Agrégats uniquement, aucune donnée client (d'où l'accès admin).
+```json
+{ "date": "2026-11-30", "transactions": 48213, "alertes_ouvertes": 37, "taux_fraude": 0.0052, "latence_p95_ms": 41 }
+```
+
+### 3. `GET /clients?q=` — rechercher un client
+Paramètres : `q` (nom, ville ou identifiant ; 2 caractères minimum), `limit`, `cursor`.
+La recherche par nom compare sur la valeur déchiffrée **côté serveur** ; le résultat est masqué selon le rôle.
+```json
+{ "items": [ { "client_id": 102, "nom_affiche": "J. D***", "ville": "Lyon", "nb_cartes": 2, "niveau_risque": "moyen" } ], "next_cursor": null }
+```
+
+### 4. `GET /clients/{id}` — fiche client
+Paramètre `motif` (numéro d'alerte, ex. `ALERTE-42`) : **obligatoire pour l'analyste** (sinon `400`), recommandé pour le superviseur. Crée une ligne d'audit.
+Réponse (vue analyste) :
+```json
+{
+  "client_id": 102,
+  "identite": { "nom": "J. D***", "prenom": null, "adresse": "Lyon", "date_naissance": "34 ans", "metier": null },
+  "ville": "Lyon",
+  "tranche_age": "30-39",
+  "cartes": [ { "card_id": "9f2c…e41", "numero": "**** 1234", "statut": "active" } ],
+  "alertes_ouvertes": 1,
+  "niveau_risque": "moyen"
+}
+```
+
+### 5. `GET /clients/{id}/transactions` — historique
+Paramètres : `limit`, `cursor`, `depuis`, `jusqua` (dates ISO). Chaque ligne : `transaction_id`, `card_id`, `event_time`, `amount`, `category`, `merchant`, `decision`, `score`, `alert_id` (ou `null`). Même règle de motif que la fiche.
+
+### 6. `GET /cards/{id}/profile` — profil de la carte (Redis)
+Contenu **provisoire**, figé avec `docs/redis_keys.md` (M2-03) et `docs/features.md` (M5-02) :
+```json
+{ "card_id": "9f2c…e41", "statut": "active", "nb_tx_1h": 1, "nb_tx_24h": 6, "montant_moyen_30j": 54.2, "derniere_tx": "2026-11-30T13:58:12Z", "tranche_age": "30-39" }
+```
+
+### 7. `POST /cards/{id}/block` — bloquer une carte
+Corps : `{ "motif": "ALERTE-42", "commentaire": "Fraude confirmée par le client" }` (`motif` obligatoire).
+Effet : `cartes.statut = 'bloquee'` dans PostgreSQL ; Debezium propage vers Redis (M1-07) ; ligne d'audit.
+Réponse `200` : `{ "card_id": "9f2c…e41", "statut": "bloquee", "bloquee_le": "…", "par": "analyste" }`.
+Erreurs : `404` (carte inconnue ou autre banque), `409` (déjà bloquée).
+Débloquer une carte sort du périmètre du POC (à discuter).
+
+### 8. `GET /alerts` — file d'alertes
+Paramètres : `statut` (`ouverte` par défaut, `confirmee`, `fausse_alerte`, `toutes`), `card_id`, `depuis`, `limit`, `cursor`. Tri : score décroissant puis date.
+
+### 9. `GET /alerts/{id}` — détail d'une alerte
+Le document suit `contracts/alert.schema.json` (M4-01). Champs attendus au minimum :
+```json
+{
+  "alert_id": "a-8812", "transaction_id": "2da9…ebd3", "card_id": "9f2c…e41",
+  "decision": "3ds", "score": 0.67, "raisons": [ … ], "model_version": "lightgbm-fraudguard@3",
+  "statut": "ouverte", "cree_le": "…", "traitee_par": null, "traitee_le": null, "commentaire": null,
+  "contexte_carte": { "statut": "active", "nb_tx_24h": 6, "montant_moyen_30j": 54.2 }
+}
+```
+
+### 10. `PATCH /alerts/{id}` — traiter une alerte
+Corps : `{ "statut": "confirmee" | "fausse_alerte", "commentaire": "…" }`.
+Bloquer la carte est un appel séparé (`POST /cards/{id}/block`), pour que chaque action ait sa ligne d'audit.
+Erreurs : `409` si l'alerte est déjà traitée.
+
+### 11. `POST /upload` — importer un fichier Sparkov
+`multipart/form-data`, champ `fichier` (CSV au format Sparkov). Les colonnes d'identité sont **ignorées** et jamais stockées.
+```json
+{
+  "lignes": 1000, "rejetees": 0,
+  "decisions": { "accepter": 962, "3ds": 31, "refuser": 7 },
+  "metriques": {
+    "matrice_confusion": { "vp": 5, "fp": 33, "fn": 1, "vn": 961 },
+    "precision": 0.13, "rappel": 0.83, "montant_intercepte": 2481.6
+  }
+}
+```
+`metriques` vaut `null` si la colonne `is_fraud` est absente. Fonctions de calcul fournies par M5 (M5-07).
+
+### 12. `GET /graph/{id}` — réseau autour d'un client ou d'un marchand
+Identifiants de nœuds : `client:<client_id>` et `marchand:<id>`. Paramètres : `type` (`client` ou `marchand`), `profondeur` (1 ou 2, défaut 1), `limit` (défaut 100 nœuds).
+```json
+{ "noeuds": [ { "id": "client:102", "type": "client", "label": "J. D***", "risque": "moyen" } ],
+  "liens": [ { "source": "client:102", "cible": "marchand:77", "type": "a_paye", "nb": 4 } ] }
+```
+Les libellés de clients sont masqués selon le rôle.
+
+### 13. `GET /audit` — journal d'audit
+Paramètres : `utilisateur`, `action`, `client_id`, `depuis`, `jusqua`, `limit`, `cursor`. Lecture seule.
+
+### 14. `POST /rgpd/{client_id}/export` — droit d'accès
+Crée une demande (`rgpd_demandes`, type `acces`) et renvoie **toutes** les données du client en JSON : identité déchiffrée, cartes, transactions, alertes. En-tête `Content-Disposition: attachment; filename="rgpd-102.json"`.
+
+### 15. `POST /rgpd/{client_id}/erase` — droit à l'effacement
+Corps : `{ "motif": "Demande écrite du 30/11/2026" }`. Réponse `202` :
+```json
+{ "demande_id": 17, "statut": "traitee", "effets": { "identite_supprimee": true, "cartes_dissociees": 2 }, "conservation_legale": "transactions conservées anonymisées (obligation légale)" }
+```
+Effet : suppression du client et de la correspondance `card_id → client` ; les données restantes (S3, MongoDB, Neo4j) deviennent anonymes. L'audit est conservé.
+
+### 16. `GET /config/thresholds` — lire les seuils
+```json
+{ "seuil_3ds": 0.50, "seuil_refus": 0.85, "maj_le": "…", "maj_par": "superviseur", "model_version": "lightgbm-fraudguard@3" }
+```
+
+### 17. `PUT /config/thresholds` — régler les seuils
+Corps : `{ "seuil_3ds": 0.45, "seuil_refus": 0.90 }` avec `0 < seuil_3ds < seuil_refus ≤ 1`, sinon `400`.
+Paramètre `simuler=true` : ne modifie rien et renvoie l'effet estimé sur les dernières 24 h (fonction M5-09) :
+```json
+{ "simulation": true, "avant": { "refus": 41, "3ds": 220, "fraudes_manquees": 9 }, "apres": { "refus": 28, "3ds": 260, "fraudes_manquees": 7 }, "cout_estime": { "avant": 3120.0, "apres": 2650.0 } }
+```
+
+### 18. `GET /health` — santé
+Public. `200` si l'API répond, avec l'état des dépendances :
+```json
+{ "statut": "ok", "dependances": { "redis": "ok", "postgres": "ok", "kafka": "ok", "modele": "lightgbm-fraudguard@3" } }
+```
+`503` si une dépendance indispensable à `/score` est indisponible.
+
+### 19. `GET /metrics` — métriques Prometheus
+Texte Prometheus, **non exposé** sur l'adresse publique (réseau interne Kubernetes uniquement). Métriques : requêtes par endpoint et code, latence (`p50`, `p95`, `p99`), décisions par type, erreurs du modèle.
+
+## 4. Webhook vers la banque (prévu, hors POC)
+Une alerte peut être envoyée en `POST` vers une URL configurée par banque, avec le même document que `GET /alerts/{id}`, signé (`X-FraudGuard-Signature`, HMAC-SHA256).
+
+## 5. Points ouverts
+| Sujet | Qui | Statut |
+|---|---|---|
+| Format exact du document d'alerte | M4 (`contracts/alert.schema.json`) | à figer |
+| Contenu du profil de carte | M2-03 + M5-02 | à figer |
+| Format de `tenant_id` (`banque-demo`) dans les données de test et le simulateur (`--tenant`) | M1 | à corriger |
+| Motif obligatoire aussi pour le superviseur ? | équipe | à discuter |
+| Déblocage d'une carte | équipe | hors POC pour l'instant |
