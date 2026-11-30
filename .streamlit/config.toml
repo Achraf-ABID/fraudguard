@@ -5,5 +5,10 @@ toolbarMode = "minimal"   # cache le bouton « Deploy » et le menu développeur
 [browser]
 gatherUsageStats = false
 
+# Thème pastel (le détail est dans app/design.py)
 [theme]
-primaryColor = "#d6336c"
+base = "light"
+primaryColor = "#7C6CD9"
+backgroundColor = "#F7F5FC"
+secondaryBackgroundColor = "#F1EDFB"
+textColor = "#2B2840"

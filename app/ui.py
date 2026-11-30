@@ -7,9 +7,9 @@ from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
 
-DECISIONS = {"accepter": "🟢 Accepté", "3ds": "🟠 3D Secure", "refuser": "🔴 Refusé"}
+DECISIONS = {"accepter": "Accepté", "3ds": "3D Secure", "refuser": "Refusé"}
 STATUTS_ALERTE = {"ouverte": "À traiter", "confirmee": "Fraude confirmée", "fausse_alerte": "Fausse alerte"}
-RISQUES = {"faible": "🟢 faible", "moyen": "🟠 moyen", "eleve": "🔴 élevé"}
+RISQUES = {"faible": "Faible", "moyen": "Moyen", "eleve": "Élevé"}
 ROLES = {"testeur": "Testeur", "analyste": "Analyste", "superviseur": "Superviseur", "admin": "Administrateur"}
 
 CATEGORIES = {

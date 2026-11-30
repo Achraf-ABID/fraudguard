@@ -11,7 +11,7 @@ import time
 
 import streamlit as st
 
-from app import auth
+from app import auth, design
 from app.client import ApiClient, ApiError
 from app.config import Config, charger
 from app.demo import DemoApi
@@ -80,54 +80,89 @@ def session_courante() -> auth.Session | None:
     return s
 
 
+HERO = """
+<div class="fg-hero">
+  <div class="fg-bulle" style="width:180px;height:180px;right:-50px;top:-40px;background:#F9D5E3"></div>
+  <div class="fg-bulle" style="width:120px;height:120px;left:-40px;bottom:30px;background:#D3E6FB"></div>
+  <div class="fg-marque" style="padding:0">
+    <div class="fg-marque-logo">__LOGO__</div>
+    <div><div class="fg-marque-nom">FraudGuard</div><div class="fg-marque-sous">banque-demo · POC M2 IMSD</div></div>
+  </div>
+  <h1>Chaque paiement,<br>vérifié en quelques millisecondes.</h1>
+  <p>Le modèle note chaque transaction carte. Vous voyez pourquoi, vous décidez, tout est tracé.</p>
+  <ul class="fg-hero-liste">
+    <li>__I1__ Score et raisons lisibles pour chaque alerte</li>
+    <li>__I2__ Données clients masquées selon votre rôle</li>
+    <li>__I3__ Chaque consultation inscrite au journal d'audit</li>
+  </ul>
+</div>
+"""
+
+
+def _style_connexion() -> None:
+    design.appliquer_style()
+    st.html("<style>section[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'] "
+            "{display:none}</style>")
+
+
 def page_connexion() -> None:
     cfg = config()
-    st.title("🛡️ FraudGuard")
-    st.caption("Détection de fraude carte bancaire en temps réel")
-    if message := st.session_state.pop("message_connexion", None):
-        st.warning(message)
+    _style_connexion()
+    gauche, droite = st.columns([1.25, 1], gap="large")
+    with gauche:
+        st.html(HERO.replace("__LOGO__", design.icone("shield-check", solide=True))
+                .replace("__I1__", design.icone("sparkles"))
+                .replace("__I2__", design.icone("eye-crossed"))
+                .replace("__I3__", design.icone("document-signed")))
 
-    if cfg.demo:
-        st.info("**Mode démo** : données fictives, sans Keycloak ni API. Choisissez un rôle pour visiter le site.")
-        role = st.selectbox("Rôle", list(ROLES), format_func=ROLES.get, index=1)
-        if st.button("Entrer", type="primary"):
-            st.session_state["session"] = auth.Session(
-                utilisateur=f"{role}-demo", roles=frozenset({role}), tenant_id="banque-demo",
-                access_token="demo", expire_le=float("inf"), derniere_action=time.time())
-            st.rerun()
-        return
+    with droite, st.container(key="carte_connexion"):
+        st.html('<h2 style="margin:0 0 .25rem;font-weight:800">Bon retour</h2>'
+                '<p class="fg-doux" style="margin:0 0 1.2rem">Connectez-vous pour accéder à votre espace.</p>')
+        if message := st.session_state.pop("message_connexion", None):
+            st.warning(message)
 
-    attente = _connexions_en_attente()
-    for cle, (_, depuis) in list(attente.items()):
-        if time.time() - depuis > DUREE_ATTENTE_CONNEXION_S:
-            attente.pop(cle, None)
-    if "state" not in st.session_state:
-        st.session_state["state"] = secrets.token_urlsafe(24)
-        attente[st.session_state["state"]] = (auth.nouveau_verifier(), time.time())
-    state = st.session_state["state"]
-    if state not in attente:  # expiré entre-temps
-        attente[state] = (auth.nouveau_verifier(), time.time())
+        if cfg.demo:
+            st.html(design.pastille("Mode démo · données fictives", "beurre", "sparkles"))
+            role = st.radio("Je visite le site en tant que", list(ROLES), format_func=ROLES.get, index=1)
+            if st.button("Entrer dans la démo", type="primary", use_container_width=True):
+                st.session_state["session"] = auth.Session(
+                    utilisateur=f"{role}-demo", roles=frozenset({role}), tenant_id="banque-demo",
+                    access_token="demo", expire_le=float("inf"), derniere_action=time.time())
+                st.rerun()
+            return
 
-    url = html.escape(auth.url_connexion(cfg, state, attente[state][0]))
-    st.write("Connectez-vous avec votre compte FraudGuard. Le mot de passe est saisi sur la page Keycloak, "
-             "jamais sur ce site.")
-    # Lien dans le même onglet (st.link_button ouvrirait un nouvel onglet)
-    st.markdown(
-        f'<a href="{url}" target="_self" style="display:inline-block;padding:0.5rem 1rem;border-radius:0.5rem;'
-        f'background:#d6336c;color:white;text-decoration:none;font-weight:600">Se connecter</a>',
-        unsafe_allow_html=True,
+        attente = _connexions_en_attente()
+        for cle, (_, depuis) in list(attente.items()):
+            if time.time() - depuis > DUREE_ATTENTE_CONNEXION_S:
+                attente.pop(cle, None)
+        if "state" not in st.session_state:
+            st.session_state["state"] = secrets.token_urlsafe(24)
+            attente[st.session_state["state"]] = (auth.nouveau_verifier(), time.time())
+        state = st.session_state["state"]
+        if state not in attente:  # expiré entre-temps
+            attente[state] = (auth.nouveau_verifier(), time.time())
+
+        url = html.escape(auth.url_connexion(cfg, state, attente[state][0]))
+        # Lien dans le même onglet (st.link_button ouvrirait un nouvel onglet)
+        st.html(f'<a class="fg-bouton-lien" href="{url}" target="_self">{design.icone("fingerprint")}'
+                "Se connecter avec Keycloak</a>")
+        st.html('<p class="fg-doux" style="margin-top:1rem">' + design.icone("lock")
+                + " Votre mot de passe est saisi sur Keycloak, jamais sur ce site. "
+                "Session coupée après 15 minutes sans activité.</p>")
+
+
+def carte_utilisateur(s: auth.Session) -> None:
+    initiale = html.escape(s.utilisateur[:1].upper())
+    teinte = {"testeur": "ciel", "analyste": "lavande", "superviseur": "rose", "admin": "beurre"}.get(s.role, "gris")
+    st.html(
+        f'<div class="fg-carte-utilisateur"><div class="fg-avatar">{initiale}</div><div>'
+        f"<b>{html.escape(s.utilisateur)}</b>{design.pastille(ROLES.get(s.role, s.role), teinte)}"
+        f'<div class="fg-doux" style="font-size:.72rem;margin-top:.2rem">{html.escape(s.tenant_id)}'
+        f'{" · démo" if config().demo else ""}</div></div></div>'
     )
-    st.caption("Session coupée après 15 minutes sans activité.")
-
-
-def barre_laterale(s: auth.Session) -> None:
-    with st.sidebar:
-        st.markdown(f"**{s.utilisateur}**  \n{ROLES.get(s.role, s.role)} · `{s.tenant_id}`")
-        if config().demo:
-            st.caption("Mode démo · données fictives")
-        if st.button("Se déconnecter", use_container_width=True):
-            _deconnecter("Vous êtes déconnecté.")
-            st.rerun()
+    if st.button("Se déconnecter", key="deconnexion", use_container_width=True):
+        _deconnecter("Vous êtes déconnecté.")
+        st.rerun()
 
 
 def session() -> auth.Session:
@@ -159,4 +194,5 @@ def afficher_erreur(e: ApiError) -> None:
         _deconnecter("Votre session a expiré. Reconnectez-vous.")
         st.rerun()
     texte = e.message + (f"  \n_Référence : {e.request_id}_" if e.request_id else "")
-    (st.warning if e.status in (400, 404, 409, 429) else st.error)(texte)
+    icone = ":material/info:" if e.status in (400, 404, 409, 429) else ":material/error:"
+    (st.warning if e.status in (400, 404, 409, 429) else st.error)(texte, icon=icone)

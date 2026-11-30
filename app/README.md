@@ -54,6 +54,17 @@ Le menu n'affiche que les pages autorisées pour le rôle ; chaque page revérif
 - Recharger la page (F5) démarre une nouvelle session Streamlit : il faut recliquer sur
   « Se connecter » (Keycloak ne redemande pas le mot de passe tant que sa session est active).
 
+## Design
+
+- **Palette pastel** (lavande, menthe, pêche, rose, ciel, beurre), police *Plus Jakarta Sans*, cartes arrondies.
+- **Icônes : [Uicons by Flaticon](https://www.flaticon.com/uicons)**, chargées depuis le CDN jsDelivr
+  (`@flaticon/flaticon-uicons@3.3.1`). La licence demande un lien d'attribution visible : il est en bas du menu.
+  Pas d'emoji dans le site.
+- Tout est centralisé dans `app/design.py` (couleurs, CSS, composants : en-tête, cartes de chiffres,
+  pastilles, jauge de score, barres des raisons). Les pages n'ont pas de CSS à elles.
+- Thème Streamlit de base dans `.streamlit/config.toml`.
+- Le menu est dessiné à la main (`st.navigation(position="hidden")` + boutons) pour pouvoir y mettre les icônes Flaticon.
+
 ## Organisation du code
 
 ```
@@ -64,6 +75,7 @@ app/
 ├── client.py     une méthode par endpoint de docs/api.md     (testé, sans Streamlit)
 ├── demo.py       fausse API en mémoire pour le mode démo     (testé, sans Streamlit)
 ├── ui.py         formats d'affichage (montants, dates…)      (testé, sans Streamlit)
+├── design.py     palette, icônes Flaticon, CSS et composants
 ├── session.py    session Streamlit : connexion, jeton, erreurs
 └── vues/         une page par fichier
 ```
