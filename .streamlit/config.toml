@@ -1,0 +1,9 @@
+# Réglages Streamlit du site (M4), lus quand on lance depuis la racine du dépôt.
+[client]
+toolbarMode = "minimal"   # cache le bouton « Deploy » et le menu développeur
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#d6336c"

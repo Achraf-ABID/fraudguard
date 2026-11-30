@@ -1,0 +1,57 @@
+"""Petites fonctions d'affichage partagées par les pages (sans Streamlit, testées en CI)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
+PARIS = ZoneInfo("Europe/Paris")
+
+DECISIONS = {"accepter": "🟢 Accepté", "3ds": "🟠 3D Secure", "refuser": "🔴 Refusé"}
+STATUTS_ALERTE = {"ouverte": "À traiter", "confirmee": "Fraude confirmée", "fausse_alerte": "Fausse alerte"}
+RISQUES = {"faible": "🟢 faible", "moyen": "🟠 moyen", "eleve": "🔴 élevé"}
+ROLES = {"testeur": "Testeur", "analyste": "Analyste", "superviseur": "Superviseur", "admin": "Administrateur"}
+
+CATEGORIES = {
+    "entertainment": "Loisirs", "food_dining": "Restaurant", "gas_transport": "Carburant / transport",
+    "grocery_net": "Courses en ligne", "grocery_pos": "Courses en magasin", "health_fitness": "Santé / sport",
+    "home": "Maison", "kids_pets": "Enfants / animaux", "misc_net": "Divers en ligne", "misc_pos": "Divers en magasin",
+    "personal_care": "Soins", "shopping_net": "Shopping en ligne", "shopping_pos": "Shopping en magasin",
+    "travel": "Voyage",
+}
+
+
+def montant(valeur: float | None) -> str:
+    if valeur is None:
+        return "—"
+    return f"{valeur:,.2f} $".replace(",", " ")
+
+
+def pourcentage(valeur: float | None, decimales: int = 1) -> str:
+    return "—" if valeur is None else f"{valeur * 100:.{decimales}f} %"
+
+
+def date_ms(ms: int | None) -> str:
+    """event_time (millisecondes UTC) → « 30/11/2026 14:05 » heure de Paris."""
+    if ms is None:
+        return "—"
+    return datetime.fromtimestamp(ms / 1000, UTC).astimezone(PARIS).strftime("%d/%m/%Y %H:%M")
+
+
+def date_iso(texte: str | None) -> str:
+    """Date ISO de l'API (« 2026-11-30T14:05:00Z ») → heure de Paris lisible."""
+    if not texte:
+        return "—"
+    dt = datetime.fromisoformat(texte)
+    return dt.astimezone(PARIS).strftime("%d/%m/%Y %H:%M")
+
+
+def carte_courte(card_id: str | None) -> str:
+    """Le card_id est un HMAC de 64 caractères : on n'en montre que le début et la fin."""
+    if not card_id:
+        return "—"
+    return card_id if len(card_id) <= 12 else f"{card_id[:6]}…{card_id[-4:]}"
+
+
+def categorie(code: str | None) -> str:
+    return CATEGORIES.get(code or "", code or "—")

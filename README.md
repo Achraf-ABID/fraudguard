@@ -62,6 +62,15 @@ docker compose -f deploy/compose/docker-compose.yml ps
 
 > Le fichier `deploy/compose/docker-compose.yml` arrive avec la tâche M1-03 et `.env.example` avec la configuration des services. Les données Sparkov ne sont pas dans Git : elles sont sur S3 (`raw/`, tâche M3-01).
 
+### Lancer le site web
+
+```bash
+pip install -r app/requirements.txt
+FRAUDGUARD_DEMO=1 python -m streamlit run app/main.py   # démo, sans Keycloak ni API
+```
+
+Détails, pages et rôles : [`app/README.md`](app/README.md).
+
 ### Lancer les tests et le lint
 
 ```bash
