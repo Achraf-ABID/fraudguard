@@ -60,3 +60,25 @@ Les messages s'affichent en binaire (Avro) : c'est normal. Le contrat enregistr�
 
 Le même `CARD_SALT` doit servir partout (simulateur, base clients M1-05), sinon l'API ne
 retrouve pas le client d'une transaction. Il ne va **jamais** dans Git.
+
+## Valider un CSV importé (M1-06)
+
+La page « Importer un fichier » accepte un CSV au format Sparkov. Avant de calculer les décisions,
+l'API appelle `valider_csv` (`ingestion/validation.py`) : un fichier invalide est refusé avec des
+messages clairs qui donnent la ligne et la colonne en cause.
+
+```python
+from ingestion.validation import valider_csv
+
+rapport = valider_csv(contenu_du_fichier)   # bytes ou texte
+if not rapport.valide:
+    return {"erreurs": rapport.erreurs}     # ex. « Ligne 3 : montant « abc » invalide (nombre positif attendu). »
+rapport.a_etiquette                         # True si la colonne is_fraud est présente (métriques possibles)
+```
+
+Ce qui est vérifié : encodage UTF-8, fichier non vide, colonnes Sparkov présentes, format de la date,
+numéro de carte (12 à 19 chiffres), montant positif, latitudes et longitudes plausibles, `city_pop` entier,
+`is_fraud` égal à 0 ou 1 s'il est présent, 100 000 lignes au maximum. Une catégorie inconnue de Sparkov
+donne un avertissement, pas une erreur. La vérification s'arrête après 20 erreurs.
+
+En ligne de commande : `python -m ingestion.validation mon_fichier.csv`
