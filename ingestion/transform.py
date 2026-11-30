@@ -51,7 +51,7 @@ def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 def event_time_ms(texte: str) -> int:
     """'2019-01-01 00:00:18' (heure UTC) -> millisecondes depuis 1970."""
-    dt = datetime.strptime(texte.strip(), FORMAT_DATE).replace(tzinfo=timezone.utc)
+       dt = datetime.strptime(texte.strip(), FORMAT_DATE).replace(tzinfo=UTC)
     return int(dt.timestamp() * 1000)
 
 
