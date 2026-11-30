@@ -1,0 +1,21 @@
+# Keycloak seul (M2-06). Sera inclus dans deploy/compose/docker-compose.yml (M1-03).
+# Lancement : docker compose -f deploy/keycloak/docker-compose.yml --env-file .env up -d
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: fraudguard-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Renseigner KEYCLOAK_ADMIN_PASSWORD dans .env}
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./realm-fraudguard.json:/opt/keycloak/data/import/realm-fraudguard.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
