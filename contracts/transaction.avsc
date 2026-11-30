@@ -1,0 +1,69 @@
+{
+  "type": "record",
+  "name": "Transaction",
+  "namespace": "fraudguard",
+  "doc": "Un paiement par carte envoyé dans le topic Kafka 'transactions'. Aucune identité (nom, adresse, date de naissance, métier) et pas d'étiquette is_fraud.",
+  "fields": [
+    {
+      "name": "transaction_id",
+      "type": "string",
+      "doc": "Identifiant unique du paiement (trans_num dans Sparkov)."
+    },
+    {
+      "name": "card_id",
+      "type": "string",
+      "doc": "Numéro de carte caché : HMAC-SHA256(cc_num, sel secret). Sert aussi de clé Kafka."
+    },
+    {
+      "name": "tenant_id",
+      "type": "string",
+      "doc": "Identifiant de la banque (isolation entre banques)."
+    },
+    {
+      "name": "event_time",
+      "type": {"type": "long", "logicalType": "timestamp-millis"},
+      "doc": "Date et heure du paiement, en millisecondes depuis 1970 (UTC)."
+    },
+    {
+      "name": "amount",
+      "type": "double",
+      "doc": "Montant du paiement en dollars (amt dans Sparkov)."
+    },
+    {
+      "name": "category",
+      "type": "string",
+      "doc": "Catégorie du commerçant, par exemple grocery_pos ou shopping_net."
+    },
+    {
+      "name": "merchant",
+      "type": "string",
+      "doc": "Nom du commerçant."
+    },
+    {
+      "name": "merch_lat",
+      "type": "double",
+      "doc": "Latitude du commerçant."
+    },
+    {
+      "name": "merch_long",
+      "type": "double",
+      "doc": "Longitude du commerçant."
+    },
+    {
+      "name": "distance_km",
+      "type": "double",
+      "doc": "Distance en km entre le domicile du client et le commerçant. Remplace les coordonnées du client, qui sont personnelles."
+    },
+    {
+      "name": "city_pop",
+      "type": "int",
+      "doc": "Nombre d'habitants de la ville du client."
+    },
+    {
+      "name": "schema_version",
+      "type": "int",
+      "default": 1,
+      "doc": "Version de ce contrat."
+    }
+  ]
+}
