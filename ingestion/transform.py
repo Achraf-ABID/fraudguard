@@ -11,7 +11,7 @@ Règles :
 import hashlib
 import hmac
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 SCHEMA_VERSION = 1
 FORMAT_DATE = "%Y-%m-%d %H:%M:%S"
