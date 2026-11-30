@@ -18,7 +18,9 @@ jobs:
           python-version: "3.11"
 
       - name: Installer les outils
-        run: pip install ruff pytest
+        run: |
+          pip install ruff pytest
+          pip install -r api/requirements.txt
 
       - name: Lint
         run: ruff check .

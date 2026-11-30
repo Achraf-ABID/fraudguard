@@ -1,0 +1,205 @@
+{
+  "realm": "fraudguard",
+  "displayName": "FraudGuard",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 900,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "testeur",
+        "description": "Enseignant : tester, scénarios, import, voir alertes et indicateurs, fiches clients masquées"
+      },
+      {
+        "name": "analyste",
+        "description": "Analyste fraude : traiter les alertes, ouvrir les fiches (masquées, motif obligatoire), bloquer une carte"
+      },
+      {
+        "name": "superviseur",
+        "description": "Responsable fraude : tout l'analyste + fiches complètes, audit, RGPD, réglage des seuils"
+      },
+      {
+        "name": "admin",
+        "description": "Équipe technique : supervision et comptes, ne voit aucune donnée client"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "fraudguard-api",
+      "name": "API FraudGuard",
+      "description": "Audience des jetons : l'API vérifie que aud contient fraudguard-api",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "fraudguard-app",
+      "name": "Site web FraudGuard",
+      "description": "Site Streamlit : connexion des utilisateurs (PKCE). Le mot de passe direct n'est activé que pour les tests locaux.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8501/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8501"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8501/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-fraudguard-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "fraudguard-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "testeur",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Enseignant",
+      "email": "testeur@fraudguard.test",
+      "attributes": {
+        "tenant_id": [
+          "banque-demo"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "testeur-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "testeur"
+      ]
+    },
+    {
+      "username": "analyste",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ana",
+      "lastName": "Lyste",
+      "email": "analyste@fraudguard.test",
+      "attributes": {
+        "tenant_id": [
+          "banque-demo"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "analyste-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "analyste"
+      ]
+    },
+    {
+      "username": "superviseur",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Super",
+      "lastName": "Viseur",
+      "email": "superviseur@fraudguard.test",
+      "attributes": {
+        "tenant_id": [
+          "banque-demo"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "superviseur-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "superviseur"
+      ]
+    },
+    {
+      "username": "admin-tech",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Technique",
+      "email": "admin@fraudguard.test",
+      "attributes": {
+        "tenant_id": [
+          "banque-demo"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin"
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"tenant_id\", \"displayName\": \"Banque (tenant_id)\", \"validations\": {\"length\": {\"min\": 1, \"max\": 64}}, \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false}], \"groups\": [{\"name\": \"user-metadata\", \"displayHeader\": \"User metadata\", \"displayDescription\": \"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  }
+}
