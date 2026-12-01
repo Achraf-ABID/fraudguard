@@ -69,7 +69,7 @@ class DemoApi:
     def _generer(self) -> None:
         r = self._rnd
         for client_id in range(101, 121):
-            naissance = datetime(r.randint(1950, 2004), r.randint(1, 12), r.randint(1, 28))
+            naissance = datetime(r.randint(1950, 2004), r.randint(1, 12), r.randint(1, 28), tzinfo=UTC)
             self._clients[client_id] = {
                 "client_id": client_id, "prenom": r.choice(PRENOMS), "nom": r.choice(NOMS),
                 "adresse": f"{r.randint(1, 120)} rue des Lilas", "ville": r.choice(VILLES),
