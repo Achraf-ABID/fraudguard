@@ -40,7 +40,7 @@ python -m ingestion.simulator data/fraudTrain.csv --rate 0 --limit 100000
 |---|---|---|
 | `--rate` | paiements par seconde (`0` = au plus vite) | 10 |
 | `--limit` | nombre maximum de paiements (`0` = tout le fichier) | 0 |
-| `--tenant` | identifiant de la banque | `banque_a` |
+| `--tenant` | identifiant de la banque | `banque-demo` |
 | `--topic` | topic Kafka | `transactions` |
 | `--partitions` | partitions si le topic est créé | 6 |
 | `--bootstrap` | adresse Kafka | `localhost:9092` |
