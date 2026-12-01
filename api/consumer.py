@@ -1,0 +1,93 @@
+"""Consommateur Kafka (M2-04) : topic « transactions » -> décision -> topic « decisions ».
+
+Pour chaque transaction Avro (contracts/transaction.avsc), il appelle le même
+`decider()` que POST /score et publie le résultat en JSON dans « decisions »,
+avec card_id comme clé (même partitionnement que « transactions »).
+Les alertes (decision != accepter) sont lues ensuite par M4-04.
+
+Lancer (services de deploy/compose démarrés) :
+    python -m api.consumer
+Variables : KAFKA_BOOTSTRAP (localhost:9092), SCHEMA_REGISTRY_URL (http://localhost:8081),
+            SEUIL_3DS, SEUIL_REFUS.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import statistics
+import sys
+
+from api.cartes import EtatCartesMemoire
+from api.decision import decider, seuils_par_defaut
+from api.regles import ModeleRegles
+from api.schemas import Transaction
+
+
+def traiter(message: dict, cartes, modele, seuils: dict) -> dict:
+    """Une transaction (dict Avro) -> le message à publier dans « decisions »."""
+    tx = Transaction(**message)
+    resultat = decider(tx, message["tenant_id"], cartes, modele, seuils)
+    return {**resultat, "tenant_id": message["tenant_id"], "card_id": tx.card_id, "event_time": tx.event_time}
+
+
+class Latences:
+    """Mesure la latence de décision et affiche le p95 toutes les `tous` transactions."""
+
+    def __init__(self, tous: int = 1000) -> None:
+        self.tous, self.valeurs, self.total = tous, [], 0
+
+    def ajouter(self, ms: float) -> str | None:
+        self.valeurs.append(ms)
+        self.total += 1
+        if len(self.valeurs) < self.tous:
+            return None
+        p95 = statistics.quantiles(self.valeurs, n=20)[-1]
+        self.valeurs = []
+        return f"{self.total} transactions traitées — latence p95 {p95:.1f} ms"
+
+
+def main() -> int:  # pragma: no cover - nécessite Kafka
+    from confluent_kafka import DeserializingConsumer, Producer
+    from confluent_kafka.schema_registry import SchemaRegistryClient
+    from confluent_kafka.schema_registry.avro import AvroDeserializer
+    from confluent_kafka.serialization import StringDeserializer
+
+    bootstrap = os.getenv("KAFKA_BOOTSTRAP", "localhost:9092")
+    registry = os.getenv("SCHEMA_REGISTRY_URL", "http://localhost:8081")
+    consommateur = DeserializingConsumer({
+        "bootstrap.servers": bootstrap,
+        "group.id": "fraudguard-score",
+        "auto.offset.reset": "earliest",
+        "key.deserializer": StringDeserializer("utf_8"),
+        "value.deserializer": AvroDeserializer(SchemaRegistryClient({"url": registry})),
+    })
+    producteur = Producer({"bootstrap.servers": bootstrap, "linger.ms": 5})
+    consommateur.subscribe(["transactions"])
+
+    cartes, modele, seuils = EtatCartesMemoire(), ModeleRegles(), seuils_par_defaut()
+    latences = Latences()
+    print(f"En écoute sur « transactions » ({bootstrap}), modèle {modele.version}, seuils {seuils}")
+    try:
+        while True:
+            msg = consommateur.poll(1.0)
+            if msg is None:
+                continue
+            if msg.error():
+                print(f"Erreur Kafka : {msg.error()}", file=sys.stderr)
+                continue
+            sortie = traiter(msg.value(), cartes, modele, seuils)
+            producteur.produce("decisions", key=sortie["card_id"], value=json.dumps(sortie, ensure_ascii=False))
+            producteur.poll(0)
+            if (ligne := latences.ajouter(sortie["latence_ms"])):
+                print(ligne)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        producteur.flush(10)
+        consommateur.close()
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())
