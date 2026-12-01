@@ -13,8 +13,8 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- 1. Les banques (tenants)
 -- ---------------------------------------------------------
 CREATE TABLE tenants (
-    tenant_id   TEXT PRIMARY KEY,              -- ex : 'banque_a'
-    nom         TEXT NOT NULL,                 -- ex : 'Banque A'
+    tenant_id   TEXT PRIMARY KEY,              -- ex : 'banque-demo'
+    nom         TEXT NOT NULL,                 -- ex : 'Banque démo'
     cree_le     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
