@@ -60,8 +60,8 @@ def charger(fiches: list[dict], tenant: str, nom_tenant: str, cle: str, dsn: str
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Charge les clients fictifs Sparkov dans PostgreSQL")
     p.add_argument("csv", nargs="+", help="fichier(s) Sparkov : fraudTrain.csv, fraudTest.csv")
-    p.add_argument("--tenant", default="banque_a", help="identifiant de la banque")
-    p.add_argument("--nom-tenant", default="Banque A", help="nom affiché de la banque")
+    p.add_argument("--tenant", default="banque-demo", help="identifiant de la banque")
+    p.add_argument("--nom-tenant", default="Banque démo", help="nom affiché de la banque")
     p.add_argument("--host", default=os.getenv("POSTGRES_HOST", "localhost"))
     p.add_argument("--port", default=os.getenv("POSTGRES_PORT", "5432"))
     p.add_argument("--dry-run", action="store_true", help="affiche un résumé sans toucher à la base")

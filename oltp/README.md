@@ -19,7 +19,7 @@ sont stockées avec `pgp_sym_encrypt(texte, clé)` (extension pgcrypto). Sans la
 ```sql
 -- écrire
 INSERT INTO clients (tenant_id, prenom_chiffre, nom_chiffre)
-VALUES ('banque_a', pgp_sym_encrypt('Jean', 'cle'), pgp_sym_encrypt('Dupont', 'cle'));
+VALUES ('banque-demo', pgp_sym_encrypt('Jean', 'cle'), pgp_sym_encrypt('Dupont', 'cle'));
 -- lire (côté API uniquement, selon le rôle)
 SELECT pgp_sym_decrypt(nom_chiffre, 'cle') FROM clients;
 ```
@@ -43,7 +43,7 @@ python -m oltp.seed_clients data/fraudTrain.csv --dry-run              # résum�
 python -m oltp.seed_clients data/fraudTrain.csv data/fraudTest.csv     # chargement réel
 ```
 
-- Banque par défaut : `banque_a` (option `--tenant`).
+- Banque par défaut : `banque-demo` (option `--tenant`), le format imposé par le contrat de l'API (§ 1.4) : minuscules et tirets.
 - `ville` et `tranche_age` restent en clair (l'analyste voit la ville, le modèle utilise la tranche d'âge).
 - Relancer le script ne crée pas de doublons : une carte déjà présente est ignorée.
 - Variables lues dans `.env` : `CARD_SALT`, `PGCRYPTO_KEY`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`.

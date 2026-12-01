@@ -76,7 +76,7 @@ def main(argv=None) -> int:
     p.add_argument("csv", help="chemin du fichier Sparkov (fraudTrain.csv ou fraudTest.csv)")
     p.add_argument("--rate", type=float, default=10, help="paiements par seconde (0 = au plus vite)")
     p.add_argument("--limit", type=int, default=0, help="nombre maximum de paiements (0 = tout)")
-    p.add_argument("--tenant", default="banque_a", help="identifiant de la banque")
+    p.add_argument("--tenant", default="banque-demo", help="identifiant de la banque")
     p.add_argument("--topic", default="transactions")
     p.add_argument("--partitions", type=int, default=6)
     p.add_argument("--bootstrap", default=os.getenv("KAFKA_BOOTSTRAP", "localhost:9092"))
