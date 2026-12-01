@@ -1,0 +1,14 @@
+# Réglages Streamlit du site (M4), lus quand on lance depuis la racine du dépôt.
+[client]
+toolbarMode = "minimal"   # cache le bouton « Deploy » et le menu développeur
+
+[browser]
+gatherUsageStats = false
+
+# Thème pastel (le détail est dans app/design.py)
+[theme]
+base = "light"
+primaryColor = "#7C6CD9"
+backgroundColor = "#F7F5FC"
+secondaryBackgroundColor = "#F1EDFB"
+textColor = "#2B2840"

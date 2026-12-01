@@ -1,0 +1,108 @@
+"""Tests du mode démo du site (M4) : il doit se comporter comme l'API décrite dans docs/api.md."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.client import ApiError
+from app.demo import DemoApi
+from app.ui import carte_courte, date_iso, date_ms, montant, pourcentage
+
+SCHEMA_ALERTE = Path(__file__).resolve().parents[1] / "contracts" / "alert.schema.json"
+
+
+def un_client(api):
+    return next(iter(api._clients))
+
+
+def test_droits_par_role():
+    with pytest.raises(ApiError) as e:
+        DemoApi("testeur").traiter_alerte("a-1", "confirmee")
+    assert e.value.status == 403
+    with pytest.raises(ApiError):
+        DemoApi("analyste").seuils()
+    with pytest.raises(ApiError):
+        DemoApi("admin").chercher_clients("ly")  # admin : aucune donnée client
+    assert DemoApi("admin").stats_today()["transactions"] >= 0
+
+
+def test_masquage_selon_le_role():
+    testeur, analyste, superviseur = (DemoApi(r).fiche_client(101, motif="a-1") for r in
+                                      ("testeur", "analyste", "superviseur"))
+    assert testeur["identite"]["adresse"] is None
+    assert testeur["identite"]["nom"].endswith("***")
+    assert analyste["identite"]["date_naissance"].endswith("ans")
+    assert analyste["identite"]["metier"] is None
+    assert superviseur["identite"]["metier"]
+    assert not superviseur["identite"]["nom"].endswith("***")
+
+
+def test_motif_obligatoire_pour_l_analyste():
+    with pytest.raises(ApiError) as e:
+        DemoApi("analyste").fiche_client(101)
+    assert e.value.status == 400
+    DemoApi("superviseur").fiche_client(101)  # recommandé seulement
+
+
+def test_consultation_tracee_dans_l_audit():
+    api = DemoApi("superviseur")
+    api.fiche_client(101, motif="a-9")
+    ligne = api.audit()["items"][0]
+    assert (ligne["action"], ligne["client_id"], ligne["motif"]) == ("lecture_fiche", 101, "a-9")
+
+
+def test_traiter_une_alerte_deux_fois():
+    api = DemoApi("analyste")
+    alerte = api.alertes()["items"][0]
+    traitee = api.traiter_alerte(alerte["alert_id"], "fausse_alerte", "Client joint")
+    assert traitee["statut"] == "fausse_alerte" and traitee["traitee_par"] == "analyste"
+    with pytest.raises(ApiError) as e:
+        api.traiter_alerte(alerte["alert_id"], "confirmee")
+    assert e.value.status == 409
+
+
+def test_carte_bloquee_refusee_ensuite():
+    api = DemoApi("analyste")
+    card_id = next(iter(api._cartes))
+    api.bloquer_carte(card_id, motif="a-1")
+    with pytest.raises(ApiError) as e:
+        api.bloquer_carte(card_id, motif="a-1")
+    assert e.value.status == 409
+    tx = {"transaction_id": "t", "card_id": card_id, "event_time": 0, "amount": 5.0, "category": "grocery_pos",
+          "merchant": "m", "merch_lat": 0, "merch_long": 0, "distance_km": 1.0, "city_pop": 1}
+    r = DemoApi.score(api, tx)
+    assert (r["decision"], r["score"], [x["feature"] for x in r["raisons"]]) == ("refuser", 1.0, ["carte_bloquee"])
+
+
+def test_reponse_score_conforme():
+    r = DemoApi("testeur").score({"transaction_id": "t", "card_id": "inconnue", "event_time": 0, "amount": 5000.0,
+                                  "category": "shopping_net", "merchant": "m", "merch_lat": 0, "merch_long": 0,
+                                  "distance_km": 900.0, "city_pop": 1})
+    assert set(r) == {"transaction_id", "decision", "score", "seuils", "raisons", "model_version", "latence_ms"}
+    assert r["decision"] in {"accepter", "3ds", "refuser"}
+    assert r["raisons"][-1]["feature"] == "carte_sans_historique"
+
+
+def test_seuils_incoherents():
+    with pytest.raises(ApiError) as e:
+        DemoApi("superviseur").regler_seuils(0.9, 0.5)
+    assert e.value.status == 400
+
+
+def test_alertes_demo_respectent_le_contrat():
+    jsonschema = pytest.importorskip("jsonschema")
+    validator = jsonschema.Draft202012Validator(json.loads(SCHEMA_ALERTE.read_text(encoding="utf-8")))
+    api = DemoApi("analyste")
+    alertes = api.alertes(statut="toutes")["items"]
+    assert alertes
+    for a in alertes:
+        assert not list(validator.iter_errors(a)), a["alert_id"]
+
+
+def test_format_affichage():
+    assert montant(1234.5) == "1 234.50 $"
+    assert pourcentage(0.0052, 2) == "0.52 %"
+    assert date_ms(1764510000000) == "30/11/2025 14:40"
+    assert date_iso("2026-11-30T13:40:00Z") == "30/11/2026 14:40"
+    assert carte_courte("9f2c41d0a7b3e5f6c8d9e0f1a2b3c4d5") == "9f2c41…c4d5"

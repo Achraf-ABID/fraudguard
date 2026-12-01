@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fraudguard/contracts/alert.schema.json",
+  "title": "Alerte FraudGuard",
+  "description": "Une alerte créée quand le scoring répond 3ds ou refuser. Stockée dans MongoDB (collection alerts), renvoyée par GET /alerts/{id} et affichée sur la page Alertes. Aucune identité client : on travaille uniquement avec card_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "alert_id",
+    "tenant_id",
+    "transaction_id",
+    "card_id",
+    "event_time",
+    "amount",
+    "category",
+    "merchant",
+    "decision",
+    "score",
+    "seuils",
+    "raisons",
+    "model_version",
+    "statut",
+    "cree_le",
+    "traitee_par",
+    "traitee_le",
+    "commentaire",
+    "schema_version"
+  ],
+  "properties": {
+    "alert_id": {
+      "type": "string",
+      "pattern": "^a-[0-9]+$",
+      "description": "Identifiant de l'alerte, ex. a-8812."
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Banque propriétaire de l'alerte, ex. banque-demo (vient du message decisions, jamais d'un paramètre)."
+    },
+    "transaction_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Paiement concerné (même valeur que dans le contrat Avro transaction)."
+    },
+    "card_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Carte cachée (HMAC). Ce n'est jamais le numéro de carte."
+    },
+    "event_time": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Moment du paiement, en millisecondes depuis 1970 (UTC), comme dans le contrat Avro."
+    },
+    "amount": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Montant du paiement en dollars."
+    },
+    "category": {
+      "type": "string",
+      "description": "Catégorie du commerçant, ex. shopping_net."
+    },
+    "merchant": {
+      "type": "string",
+      "description": "Nom du commerçant."
+    },
+    "decision": {
+      "enum": ["3ds", "refuser"],
+      "description": "Décision du scoring. Un paiement accepté ne crée pas d'alerte."
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Probabilité de fraude donnée par le modèle (1.0 si la carte était déjà bloquée)."
+    },
+    "seuils": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seuil_3ds", "seuil_refus"],
+      "description": "Seuils en vigueur au moment de la décision (ils peuvent changer ensuite).",
+      "properties": {
+        "seuil_3ds": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "seuil_refus": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "raisons": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "description": "Raisons de la décision, triées par impact décroissant : 3 raisons SHAP, + carte_sans_historique si la carte est inconnue, ou une seule raison carte_bloquee.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["feature", "impact", "libelle"],
+        "properties": {
+          "feature": { "type": "string", "minLength": 1 },
+          "impact": { "type": "number" },
+          "libelle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Phrase lisible par un analyste, ex. « Paiement à 3 h du matin »."
+          }
+        }
+      }
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Modèle qui a décidé, ex. lightgbm-fraudguard@3."
+    },
+    "statut": {
+      "enum": ["ouverte", "confirmee", "fausse_alerte"],
+      "description": "ouverte à la création ; confirmee ou fausse_alerte après traitement (PATCH /alerts/{id})."
+    },
+    "cree_le": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Création de l'alerte, ISO 8601 UTC."
+    },
+    "traitee_par": {
+      "type": ["string", "null"],
+      "description": "Identifiant Keycloak de la personne qui a traité l'alerte."
+    },
+    "traitee_le": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Date du traitement, ISO 8601 UTC."
+    },
+    "commentaire": {
+      "type": ["string", "null"],
+      "maxLength": 1000,
+      "description": "Commentaire libre de l'analyste. Ne pas y écrire de nom ni d'adresse."
+    },
+    "contexte_carte": {
+      "type": "object",
+      "description": "Copie du profil de la carte au moment de l'alerte (Redis). Contenu encore provisoire (M2-03 / M5-02), d'où les champs supplémentaires acceptés.",
+      "properties": {
+        "statut": { "enum": ["active", "bloquee"] },
+        "nb_tx_1h": { "type": "integer", "minimum": 0 },
+        "nb_tx_24h": { "type": "integer", "minimum": 0 },
+        "montant_moyen_30j": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "schema_version": {
+      "const": 1,
+      "description": "Version de ce contrat."
+    }
+  },
+  "allOf": [
+    {
+      "description": "Une alerte ouverte n'a pas encore été traitée.",
+      "if": { "properties": { "statut": { "const": "ouverte" } } },
+      "then": {
+        "properties": {
+          "traitee_par": { "type": "null" },
+          "traitee_le": { "type": "null" }
+        }
+      },
+      "else": {
+        "properties": {
+          "traitee_par": { "type": "string", "minLength": 1 },
+          "traitee_le": { "type": "string" }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "alert_id": "a-8812",
+      "tenant_id": "banque-demo",
+      "transaction_id": "2da90c7d74bd46a0caf3777415b3ebd3",
+      "card_id": "9f2c41d0a7b3e5f6c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3ce41",
+      "event_time": 1764510000000,
+      "amount": 412.9,
+      "category": "shopping_net",
+      "merchant": "Rippin, Kub and Mann",
+      "decision": "3ds",
+      "score": 0.67,
+      "seuils": { "seuil_3ds": 0.5, "seuil_refus": 0.85 },
+      "raisons": [
+        { "feature": "amount_vs_mean_30d", "impact": 0.21, "libelle": "Montant 6× supérieur à la moyenne de la carte" },
+        { "feature": "hour", "impact": 0.12, "libelle": "Paiement à 3 h du matin" },
+        { "feature": "nb_tx_1h", "impact": 0.08, "libelle": "4 paiements dans la dernière heure" }
+      ],
+      "model_version": "lightgbm-fraudguard@3",
+      "statut": "ouverte",
+      "cree_le": "2026-11-30T13:40:00Z",
+      "traitee_par": null,
+      "traitee_le": null,
+      "commentaire": null,
+      "contexte_carte": { "statut": "active", "nb_tx_24h": 6, "montant_moyen_30j": 54.2 },
+      "schema_version": 1
+    }
+  ]
+}
