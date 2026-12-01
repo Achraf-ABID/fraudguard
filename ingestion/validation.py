@@ -12,7 +12,7 @@ import csv
 import io
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 
 from ingestion.transform import COLONNES_REQUISES, FORMAT_DATE
 
@@ -70,7 +70,7 @@ def _nombre(valeur: str, mini: float | None = None, maxi: float | None = None) -
 def _erreurs_ligne(n: int, ligne: dict, etiquette: bool) -> list[str]:
     e = []
     try:
-        datetime.strptime((ligne["trans_date_trans_time"] or "").strip(), FORMAT_DATE)
+        datetime.strptime((ligne["trans_date_trans_time"] or "").strip(), FORMAT_DATE).replace(tzinfo=UTC)
     except ValueError:
         e.append(f"Ligne {n} : date « {ligne['trans_date_trans_time']} » invalide (attendu AAAA-MM-JJ HH:MM:SS).")
     cc = (ligne["cc_num"] or "").strip()
