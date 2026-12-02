@@ -33,7 +33,7 @@ Une transaction est rejouée par le simulateur dans Kafka, scorée par l'API (`/
 | `dashboards/` | Superset, Grafana |
 | `deploy/` | docker compose, Kubernetes, Helm |
 | `tests/` | Tests automatisés |
-| `docs/` | Contrats d'API, décisions techniques |
+| `docs/` | Contrats d'API, décisions techniques, RGPD (`docs/rgpd/`) |
 
 ## Lancer le projet en local
 
