@@ -6,7 +6,7 @@ Le Data Lake range les données dans un stockage S3, en couches :
 |---|---|---|---|
 | raw | `raw/sparkov/` | Les CSV Sparkov tels quels | M3-01 |
 | Bronze | `bronze/transactions/`, `bronze/decisions/` | Le flux Kafka archivé en Parquet, par jour (`streaming/`) | M3-03 |
-| Silver | `silver/` | Les données nettoyées | M3-04 |
+| Silver | `silver/transactions/`, `silver/decisions/` | Les données nettoyées, sans doublon (`batch/SILVER.md`) | M3-04 |
 | Gold | `gold/` | Les features et indicateurs | M3-05 |
 
 En local, le S3 est **SeaweedFS**, lancé par `deploy/compose` (adresse `http://localhost:8333`).
