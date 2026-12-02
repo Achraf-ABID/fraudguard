@@ -1,0 +1,2 @@
+great_expectations==1.25.0
+pyarrow>=15
