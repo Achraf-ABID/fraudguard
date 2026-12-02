@@ -6,6 +6,7 @@ Rien de secret ici : le client Keycloak du site est public (PKCE).
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -29,14 +30,21 @@ class Config:
         return f"{self.keycloak_url}/realms/{self.realm}"
 
 
-def charger() -> Config:
+def charger(lire: Callable[[str], str | None] = os.getenv) -> Config:
+    """`lire(nom)` donne la valeur d'un réglage : variable d'environnement par défaut,
+    ou aussi les secrets Streamlit Cloud (voir app/session.py)."""
+
+    def getenv(nom: str, defaut: str | None = None) -> str | None:
+        valeur = lire(nom)
+        return defaut if valeur is None else valeur
+
     return Config(
-        keycloak_url=os.getenv("KEYCLOAK_URL", "http://localhost:8080").rstrip("/"),
-        realm=os.getenv("KEYCLOAK_REALM", "fraudguard"),
-        client_id=os.getenv("KEYCLOAK_APP_CLIENT", "fraudguard-app"),
-        app_url=os.getenv("APP_URL", "http://localhost:8501").rstrip("/"),
-        api_url=os.getenv("API_URL", "http://localhost:8000").rstrip("/"),
+        keycloak_url=getenv("KEYCLOAK_URL", "http://localhost:8080").rstrip("/"),
+        realm=getenv("KEYCLOAK_REALM", "fraudguard"),
+        client_id=getenv("KEYCLOAK_APP_CLIENT", "fraudguard-app"),
+        app_url=getenv("APP_URL", "http://localhost:8501").rstrip("/"),
+        api_url=getenv("API_URL", "http://localhost:8000").rstrip("/"),
         # La version de secours tourne toujours en mode démo : pas d'API ni de Keycloak en ligne.
-        demo=_oui(os.getenv("FRAUDGUARD_DEMO")) or _oui(os.getenv("FRAUDGUARD_SECOURS")),
-        secours=_oui(os.getenv("FRAUDGUARD_SECOURS")),
+        demo=_oui(getenv("FRAUDGUARD_DEMO")) or _oui(getenv("FRAUDGUARD_SECOURS")),
+        secours=_oui(getenv("FRAUDGUARD_SECOURS")),
     )

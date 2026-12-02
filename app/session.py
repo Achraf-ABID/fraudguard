@@ -6,6 +6,7 @@ Chaque page commence par `s = session.exiger("testeur")` puis utilise `session.a
 from __future__ import annotations
 
 import html
+import os
 import secrets
 import time
 
@@ -20,9 +21,21 @@ from app.ui import ROLES
 DUREE_ATTENTE_CONNEXION_S = 600  # un `state` non utilisé expire après 10 min
 
 
+def _reglage(nom: str) -> str | None:
+    """Variable d'environnement, sinon secret Streamlit (Streamlit Cloud, onglet Secrets)."""
+    valeur = os.getenv(nom)
+    if valeur is not None:
+        return valeur
+    try:
+        secret = st.secrets.get(nom)
+    except FileNotFoundError:  # pas de fichier de secrets en local : c'est normal
+        return None
+    return None if secret is None else str(secret)
+
+
 @st.cache_resource
 def config() -> Config:
-    return charger()
+    return charger(_reglage)
 
 
 @st.cache_resource
