@@ -119,6 +119,15 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] { height: 1rem;
 .st-key-deconnexion button:hover { color: #C23D64; border-color: #F5C2D0; background: #FFF7F9; }
 .st-key-deconnexion button:before { font-family: uicons-regular-rounded; content: "\\fc0c"; margin-right: .5rem; }
 .fg-credit { font-size: .7rem; color: #A39FB8; margin-top: 1rem; }
+
+/* ---------- Bandeau « données fictives » (M4-02), en haut de chaque page ---------- */
+.fg-bandeau {
+  display: flex; align-items: center; gap: .65rem; padding: .6rem 1rem; margin: .4rem 0 1.4rem;
+  border-radius: 14px; background: #FFF4CC; color: #7A5E0E; border: 1px solid #F6E3A1;
+  font-size: .85rem; line-height: 1.35;
+}
+.fg-bandeau i { font-size: 1rem; flex: none; }
+.fg-bandeau b { font-weight: 700; }
 .fg-credit a { color: #A39FB8; }
 
 /* ---------- En-tête de page ---------- */
@@ -304,6 +313,14 @@ def infos(lignes: list[tuple[str, str, str]]) -> str:
     """Liste « icône · libellé : valeur » alignée."""
     contenu = "".join(f"<dt>{icone(i)}{escape(libelle)}</dt><dd>{escape(valeur)}</dd>" for i, libelle, valeur in lignes)
     return f'<dl class="fg-info">{contenu}</dl>'
+
+
+def bandeau_donnees_fictives(demo: bool) -> None:
+    """Rappel visible sur chaque page : aucune donnée réelle n'est utilisée dans ce POC."""
+    origine = ("générées par le mode démo du site" if demo
+               else "issues du jeu Sparkov, aucune personne réelle")
+    st.html(f'<div class="fg-bandeau" role="note">{icone("info")}<span><b>Données fictives</b> · '
+            f"{escape(origine)}. FraudGuard est un prototype universitaire (M2 IMSD).</span></div>")
 
 
 def pied_de_page() -> None:
