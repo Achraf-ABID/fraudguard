@@ -27,6 +27,20 @@ python -m streamlit run app/main.py
 
 Ouvrir http://localhost:8501 et se connecter avec un compte de test (voir `deploy/keycloak/README.md`).
 
+## Brancher sur la vraie API (M4-03)
+
+Les pages appellent l'API avec `app/client.py`, en suivant `docs/api.md`. Pour quitter le mode démo :
+
+```bash
+uvicorn api.main:app --port 8000          # l'API de M2 (avec Keycloak démarré)
+FRAUDGUARD_DEMO=0 API_URL=http://localhost:8000 python -m streamlit run app/main.py
+```
+
+Disponible aujourd'hui côté API : `POST /score` (pages Tester et Scénarios). Les autres pages
+affichent le message d'erreur de l'API tant que leur endpoint n'existe pas (M2-08, M2-12).
+`tests/test_app_api_reelle.py` vérifie que la vraie réponse de `/score` a la forme lue par le site
+et la même forme que le mode démo.
+
 ## Les pages
 
 | Page | Rôle minimum | Endpoints |

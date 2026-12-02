@@ -138,9 +138,9 @@ class DemoApi:
         ]
         raisons = sorted(candidats, key=lambda x: x["impact"], reverse=True)[:3]
         score = round(min(0.03 + sum(c["impact"] for c in candidats), 0.99), 2)
-        if carte is None:
-            raisons.append({"feature": "carte_sans_historique", "impact": 0.0,
-                            "libelle": "Carte inconnue : pas d'historique"})
+        if carte is None:  # comme l'API (api/decision.py) : la 3e raison devient « carte_sans_historique »
+            raisons = raisons[:2] + [{"feature": "carte_sans_historique", "impact": 0.0,
+                                      "libelle": "Carte inconnue : pas d'historique"}]
         return self._resultat(tx, score, raisons, debut)
 
     def _resultat(self, tx: dict, score: float, raisons: list[dict], debut: float) -> dict:
