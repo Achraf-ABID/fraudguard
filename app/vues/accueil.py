@@ -48,11 +48,16 @@ RACCOURCIS = {
     "superviseur": [("bell-ring", "Traiter les alertes", "Confirmer, écarter, bloquer", "alertes", "rose"),
                     ("settings-sliders", "Régler les seuils", "Simuler avant d'appliquer", "reglages", "peche"),
                     ("document-signed", "Journal d'audit", "Qui a consulté quoi", "audit", "lavande")],
+    "secours": [("flask", "Tester un paiement", "Voir la décision et ses raisons", "tester", "ciel"),
+                ("clapperboard-play", "Rejouer un scénario", "Nuit, montant, distance…", "scenarios", "beurre"),
+                ("users", "Chercher un client", "Fiche masquée selon le rôle", "clients", "lavande")],
 }
 
 st.html('<div class="fg-titre-carte" style="margin-top:.5rem">' + design.icone("magic-wand") + "Par où commencer</div>")
 colonnes = st.columns(3)
-for col, (icone, titre, texte, page, teinte) in zip(colonnes, RACCOURCIS.get(s.role, []), strict=False):
+# Version de secours (M4-16) : les mêmes raccourcis pour tous, vers les pages disponibles
+raccourcis = RACCOURCIS["secours"] if session.config().secours else RACCOURCIS.get(s.role, [])
+for col, (icone, titre, texte, page, teinte) in zip(colonnes, raccourcis, strict=False):
     with col, st.container(key=f"carte_raccourci_{page}"):
         fond, encre = design.TEINTES[teinte]
         st.html(f'<div class="fg-kpi-icone" style="background:{fond};color:{encre};margin-bottom:.8rem">'

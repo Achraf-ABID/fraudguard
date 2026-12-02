@@ -41,6 +41,41 @@ affichent le message d'erreur de l'API tant que leur endpoint n'existe pas (M2-0
 `tests/test_app_api_reelle.py` vérifie que la vraie réponse de `/score` a la forme lue par le site
 et la même forme que le mode démo.
 
+## Version de secours en ligne (M4-16)
+
+Une copie du site, en mode démo, accessible par un simple lien (pour la soutenance si la plateforme
+complète ne répond pas). Elle ne montre que les pages 1 à 4 : Tableau de bord, Tester un paiement,
+Clients et Scénarios. Pas d'API, pas de Keycloak : uniquement des données inventées.
+
+En local :
+
+```bash
+FRAUDGUARD_SECOURS=1 python -m streamlit run app/main.py
+```
+
+### Mettre en ligne sur Streamlit Community Cloud (gratuit)
+
+1. Sur GitHub, faire un fork du dépôt sur son compte (bouton Fork). Streamlit Cloud déploie
+   plus facilement depuis un dépôt dont on est propriétaire.
+2. Aller sur https://share.streamlit.io et se connecter avec GitHub.
+3. Create app → « Deploy a public app from GitHub » :
+   - Repository : `<votre-compte>/fraudguard`, Branch : `main`
+   - Main file path : `app/main.py`
+   - App URL : par exemple `fraudguard-demo`
+4. Advanced settings :
+   - Python version : 3.12
+   - Secrets :
+     ```toml
+     FRAUDGUARD_SECOURS = "1"
+     ```
+5. Deploy. Le site est en ligne au bout de 2 à 3 minutes, à l'adresse choisie.
+
+Streamlit Cloud installe `app/requirements.txt` (le fichier à côté de `app/main.py`) et lit
+`.streamlit/config.toml` (thème pastel). Les secrets de premier niveau deviennent des variables
+d'environnement : c'est ainsi que `FRAUDGUARD_SECOURS` arrive dans `app/config.py`.
+
+Pour mettre à jour : sur le fork GitHub, « Sync fork », puis l'application se relance toute seule.
+
 ## Les pages
 
 | Page | Rôle minimum | Endpoints |
@@ -85,7 +120,8 @@ Le menu n'affiche que les pages autorisées pour le rôle ; chaque page revérif
 ```
 app/
 ├── main.py       point d'entrée : connexion, menu selon le rôle
-├── config.py     variables d'environnement (API_URL, APP_URL, KEYCLOAK_*, FRAUDGUARD_DEMO)
+├── config.py     variables d'environnement (API_URL, APP_URL, KEYCLOAK_*, FRAUDGUARD_DEMO, FRAUDGUARD_SECOURS)
+├── navigation.py pages du menu, rôles, version de secours          (testé, sans Streamlit)
 ├── auth.py       PKCE, lecture du jeton, rôles, inactivité   (testé, sans Streamlit)
 ├── client.py     une méthode par endpoint de docs/api.md     (testé, sans Streamlit)
 ├── demo.py       fausse API en mémoire pour le mode démo     (testé, sans Streamlit)
@@ -107,3 +143,4 @@ Tests : `pytest tests/test_app_*.py`. Le mode démo vérifie aussi que ses alert
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM` | comme l'API | Keycloak |
 | `KEYCLOAK_APP_CLIENT` | `fraudguard-app` | client public du site |
 | `FRAUDGUARD_DEMO` | `0` | `1` = mode démo |
+| `FRAUDGUARD_SECOURS` | `0` | `1` = version de secours en ligne (mode démo, pages 1 à 4) |

@@ -21,6 +21,7 @@ class Config:
     app_url: str
     api_url: str
     demo: bool
+    secours: bool = False  # version de secours en ligne (M4-16) : démo, pages 1 à 4
     inactivite_max_s: int = 15 * 60  # règle du site : déconnexion après 15 min sans action
 
     @property
@@ -35,5 +36,7 @@ def charger() -> Config:
         client_id=os.getenv("KEYCLOAK_APP_CLIENT", "fraudguard-app"),
         app_url=os.getenv("APP_URL", "http://localhost:8501").rstrip("/"),
         api_url=os.getenv("API_URL", "http://localhost:8000").rstrip("/"),
-        demo=_oui(os.getenv("FRAUDGUARD_DEMO")),
+        # La version de secours tourne toujours en mode démo : pas d'API ni de Keycloak en ligne.
+        demo=_oui(os.getenv("FRAUDGUARD_DEMO")) or _oui(os.getenv("FRAUDGUARD_SECOURS")),
+        secours=_oui(os.getenv("FRAUDGUARD_SECOURS")),
     )
