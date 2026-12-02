@@ -53,6 +53,11 @@ design.grille(
     design.kpi("fingerprint", "3D Secure", str(d["3ds"]), teinte="peche"),
     design.kpi("ban", "Refusés", str(d["refuser"]), teinte="rose"),
 )
+if r.get("model_version"):
+    st.caption(f"Décisions prises par le modèle {r['model_version']}.")
+for avertissement in r.get("avertissements") or []:
+    if avertissement not in rapport.avertissements:  # déjà affichés après la vérification locale
+        st.warning(avertissement, icon=":material/info:")
 
 m = r.get("metriques")
 if not m:
@@ -62,8 +67,21 @@ if not m:
 design.grille(
     design.kpi("bullseye-arrow", "Précision", ui.pourcentage(m["precision"], 0), "des alertes sont de vraies fraudes", "lavande"),
     design.kpi("radar", "Rappel", ui.pourcentage(m["rappel"], 0), "des fraudes sont détectées", "lavande"),
-    design.kpi("piggy-bank", "Montant intercepté", ui.montant(m["montant_intercepte"]), "fraudes refusées", "beurre"),
+    design.kpi("piggy-bank", "Montant intercepté", ui.montant(m["montant_intercepte"]),
+               "fraudes arrêtées (3DS ou refus)", "beurre"),
 )
+# Indicateurs complémentaires de M5 (ml/metrics.py), affichés s'ils sont fournis
+complementaires = [
+    ("part_montant_intercepte", "chart-pie", "Part du montant fraudé arrêtée", ui.pourcentage, "menthe"),
+    ("taux_alertes", "bell-ring", "Taux d'alertes", lambda v: ui.pourcentage(v, 2), "peche"),
+    ("taux_faux_positifs", "exclamation", "Taux de faux positifs", lambda v: ui.pourcentage(v, 2), "rose"),
+    ("cout_total", "coins", "Coût total estimé", ui.montant, "ciel"),
+]
+aides = {"cout_total": "fraudes manquées + faux positifs + temps d'analyse"}
+cartes = [design.kpi(icone, libelle, formater(m[cle]), aides.get(cle, ""), teinte)
+          for cle, icone, libelle, formater, teinte in complementaires if m.get(cle) is not None]
+if cartes:
+    design.grille(*cartes)
 mc = m["matrice_confusion"]
 with st.container(key="carte_matrice"):
     design.titre_carte("chart-pie", "Matrice de confusion")

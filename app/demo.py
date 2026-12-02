@@ -337,12 +337,16 @@ class DemoApi:
         return alerte
 
     def importer(self, nom_fichier: str, contenu: bytes) -> dict:
+        """Même réponse que POST /upload (api/import_csv.py) ; métriques calculées par ml/metrics.py (M5)."""
+        from ingestion.validation import valider_csv
+
         self._exiger("testeur")
+        rapport = valider_csv(contenu)
+        if not rapport.valide:
+            raise ApiError(422, "fichier_refuse", rapport.resume())
         lignes = list(csv.DictReader(io.StringIO(contenu.decode("utf-8-sig"))))
-        a_etiquette = bool(lignes) and "is_fraud" in lignes[0]
         decisions = {"accepter": 0, "3ds": 0, "refuser": 0}
-        mat = {"vp": 0, "fp": 0, "fn": 0, "vn": 0}
-        montant = 0.0
+        y, choisies, montants = [], [], []
         for i, ligne in enumerate(lignes):
             tx = {"transaction_id": ligne.get("trans_num") or str(i), "card_id": f"import-{ligne.get('cc_num', i)}",
                   "event_time": int(float(ligne.get("unix_time") or 0) * 1000), "amount": float(ligne.get("amt") or 0),
@@ -350,18 +354,19 @@ class DemoApi:
                   "distance_km": 10.0}
             d = self._scorer(tx)["decision"]
             decisions[d] += 1
-            if a_etiquette:
-                fraude, alerte = ligne["is_fraud"].strip() == "1", d != "accepter"
-                mat[("v" if fraude == alerte else "f") + ("p" if alerte else "n")] += 1
-                montant += tx["amount"] if fraude and d == "refuser" else 0
+            if rapport.a_etiquette:
+                y.append(ligne["is_fraud"].strip() == "1")
+                choisies.append(d)
+                montants.append(tx["amount"])
         self._tracer("import_fichier", nom_fichier)
         metriques = None
-        if a_etiquette:
-            precision = mat["vp"] / (mat["vp"] + mat["fp"]) if mat["vp"] + mat["fp"] else 0.0
-            rappel = mat["vp"] / (mat["vp"] + mat["fn"]) if mat["vp"] + mat["fn"] else 0.0
-            metriques = {"matrice_confusion": mat, "precision": round(precision, 2), "rappel": round(rappel, 2),
-                         "montant_intercepte": round(montant, 2)}
-        return {"lignes": len(lignes), "rejetees": 0, "decisions": decisions, "metriques": metriques}
+        if rapport.a_etiquette:
+            from ml.metrics import alertes_depuis_decisions
+            from ml.metrics import metriques as calculer
+
+            metriques = calculer(y, alertes_depuis_decisions(choisies), montants)
+        return {"lignes": len(lignes), "rejetees": 0, "decisions": decisions, "metriques": metriques,
+                "avertissements": rapport.avertissements, "model_version": MODELE}
 
     def reseau(self, noeud_id: str, type_noeud: str = "client", profondeur: int = 1) -> dict:
         self._exiger("testeur")

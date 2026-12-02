@@ -107,3 +107,18 @@ def test_format_affichage():
     assert date_ms(1764510000000) == "30/11/2025 14:40"
     assert date_iso("2026-11-30T13:40:00Z") == "30/11/2026 14:40"
     assert carte_courte("9f2c41d0a7b3e5f6c8d9e0f1a2b3c4d5") == "9f2c41…c4d5"
+
+
+def test_import_demo_meme_forme_que_l_api():
+    pytest.importorskip("numpy")
+    from tests.test_ingestion_validation import LIGNE, fichier
+
+    r = DemoApi("testeur").importer("t.csv", fichier(LIGNE, LIGNE.replace(",4.97,", ",1200.00,")).encode())
+    assert {"lignes", "rejetees", "decisions", "metriques", "avertissements", "model_version"} == set(r)
+    assert {"matrice_confusion", "precision", "rappel", "montant_intercepte", "cout_total"} <= set(r["metriques"])
+
+
+def test_import_demo_refuse_un_fichier_invalide():
+    with pytest.raises(ApiError) as e:
+        DemoApi("testeur").importer("t.csv", b"pas,un,fichier,sparkov\n1,2,3,4\n")
+    assert e.value.status == 422
