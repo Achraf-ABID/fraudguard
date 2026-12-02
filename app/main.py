@@ -77,4 +77,5 @@ with st.sidebar:
     session.carte_utilisateur(s)
     design.pied_de_page()
 
+design.bandeau_donnees_fictives(session.config().demo)
 courante.run()

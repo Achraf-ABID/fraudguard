@@ -63,6 +63,7 @@ Le menu n'affiche que les pages autorisées pour le rôle ; chaque page revérif
 - Tout est centralisé dans `app/design.py` (couleurs, CSS, composants : en-tête, cartes de chiffres,
   pastilles, jauge de score, barres des raisons). Les pages n'ont pas de CSS à elles.
 - Thème Streamlit de base dans `.streamlit/config.toml`.
+- Un bandeau « Données fictives » est affiché en haut de chaque page (M4-02), en mode démo comme avec la vraie API.
 - Le menu est dessiné à la main (`st.navigation(position="hidden")` + boutons) pour pouvoir y mettre les icônes Flaticon.
 
 ## Organisation du code

@@ -1,5 +1,5 @@
-#  FraudGuard - environnement local de M1
-#  Lance : Kafka, Schema Registry, PostgreSQL, MongoDB
+#  FraudGuard - environnement local (M1 + M3 + M4)
+#  Lance : Kafka, Schema Registry, PostgreSQL, SeaweedFS (S3 du Data Lake), MongoDB
 #  Commande (depuis la racine du dépôt) :
 #    docker compose -f deploy/compose/docker-compose.yml up -d
 
@@ -64,7 +64,28 @@ services:
       timeout: 5s
       retries: 10
 
-  # 4. MongoDB : les alertes (M4-04, service alerts/)
+  # 4. SeaweedFS : le stockage S3 du Data Lake (M3) - remplace MinIO,
+  #    dont les images Docker gratuites ne sont plus publiées
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.47
+    container_name: fg-s3
+    ports:
+      - "8333:8333"
+    # Lit S3_ACCESS_KEY et S3_SECRET_KEY dans le .env à la racine du dépôt
+    env_file:
+      - ../../.env
+    # Écrit le fichier des clés S3 à partir du .env, puis démarre SeaweedFS avec S3 activé
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"fraudguard","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json
+        && exec weed server -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024
+        -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    volumes:
+      - s3data:/data
+
+  # 5. MongoDB : les alertes (M4-04, service alerts/)
   mongo:
     image: mongo:7.0
     container_name: fg-mongo
@@ -80,4 +101,5 @@ services:
 
 volumes:
   pgdata:
+  s3data:
   mongodata:
