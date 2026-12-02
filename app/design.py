@@ -315,12 +315,14 @@ def infos(lignes: list[tuple[str, str, str]]) -> str:
     return f'<dl class="fg-info">{contenu}</dl>'
 
 
-def bandeau_donnees_fictives(demo: bool) -> None:
+def bandeau_donnees_fictives(demo: bool, secours: bool = False) -> None:
     """Rappel visible sur chaque page : aucune donnée réelle n'est utilisée dans ce POC."""
     origine = ("générées par le mode démo du site" if demo
                else "issues du jeu Sparkov, aucune personne réelle")
+    suite = (" Version de secours en ligne : Tableau de bord, Tester, Clients et Scénarios." if secours
+             else "")
     st.html(f'<div class="fg-bandeau" role="note">{icone("info")}<span><b>Données fictives</b> · '
-            f"{escape(origine)}. FraudGuard est un prototype universitaire (M2 IMSD).</span></div>")
+            f"{escape(origine)}. FraudGuard est un prototype universitaire (M2 IMSD).{escape(suite)}</span></div>")
 
 
 def pied_de_page() -> None:

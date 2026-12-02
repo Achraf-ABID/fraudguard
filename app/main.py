@@ -15,44 +15,23 @@ if str(RACINE) not in sys.path:  # pour `from app import …` quel que soit le d
 
 import streamlit as st
 
-from app import design, session
+from app import design, navigation, session
 
 st.set_page_config(page_title="FraudGuard", page_icon=":material/shield:", layout="wide")
 
 VUES = RACINE / "app" / "vues"
-
-# fichier, titre, icône Flaticon, rôle minimum. Même règle que docs/api.md § 2 ; l'API revérifie.
-PAGES = {
-    "Surveillance": [
-        ("accueil", "Tableau de bord", "house-chimney", "tous"),
-        ("alertes", "Alertes", "bell-ring", "testeur"),
-        ("clients", "Clients", "users", "testeur"),
-        ("reseau", "Réseau", "chart-network", "testeur"),
-    ],
-    "Tester le modèle": [
-        ("tester", "Tester un paiement", "flask", "testeur"),
-        ("scenarios", "Scénarios", "clapperboard-play", "testeur"),
-        ("importer", "Importer un fichier", "cloud-upload-alt", "testeur"),
-    ],
-    "Supervision": [
-        ("reglages", "Réglages des seuils", "settings-sliders", "superviseur"),
-        ("audit", "Journal d'audit", "document-signed", "superviseur"),
-        ("rgpd", "RGPD", "user-lock", "superviseur"),
-    ],
-}
 
 s = session.session_courante()
 if s is None:
     session.page_connexion()
     st.stop()
 
-# Pages autorisées pour ce rôle
-menu: dict[str, list[tuple[str, str, str, st.Page]]] = {}
-for section, pages in PAGES.items():
-    for fichier, titre, icone, minimum in pages:
-        if minimum == "tous" or s.a_le_role(minimum):
-            page = st.Page(str(VUES / f"{fichier}.py"), title=titre, url_path=fichier, default=(fichier == "accueil"))
-            menu.setdefault(section, []).append((fichier, titre, icone, page))
+# Pages autorisées pour ce rôle (et limitées aux pages 1 à 4 dans la version de secours)
+menu: dict[str, list[tuple[str, str, str, st.Page]]] = {
+    section: [(f, titre, icone, st.Page(str(VUES / f"{f}.py"), title=titre, url_path=f, default=(f == "accueil")))
+              for f, titre, icone in pages]
+    for section, pages in navigation.pages_visibles(s.a_le_role, session.config().secours).items()
+}
 
 toutes = [page for liste in menu.values() for *_, page in liste]
 courante = st.navigation(toutes, position="hidden")  # menu dessiné à la main, avec les icônes Flaticon
@@ -77,5 +56,5 @@ with st.sidebar:
     session.carte_utilisateur(s)
     design.pied_de_page()
 
-design.bandeau_donnees_fictives(session.config().demo)
+design.bandeau_donnees_fictives(session.config().demo, session.config().secours)
 courante.run()
