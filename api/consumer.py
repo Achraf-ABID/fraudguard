@@ -24,8 +24,6 @@ from api.decision import decider, seuils_par_defaut
 from api.regles import ModeleRegles
 from api.schemas import Transaction
 
-CHAMPS_CONTEXTE = ("statut", "nb_tx_1h", "nb_tx_24h", "montant_moyen_30j")
-
 
 def traiter(message: dict, cartes, modele, seuils: dict) -> dict:
     """Une transaction (dict Avro) -> le message à publier dans « decisions ».
@@ -46,9 +44,6 @@ def traiter(message: dict, cartes, modele, seuils: dict) -> dict:
         "category": tx.category,
         "merchant": tx.merchant,
     }
-    profil = cartes.profil(tenant_id, tx.card_id)
-    if profil:
-        sortie["contexte_carte"] = {k: profil[k] for k in CHAMPS_CONTEXTE if k in profil}
     return sortie
 
 
@@ -80,13 +75,20 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
         "bootstrap.servers": bootstrap,
         "group.id": "fraudguard-score",
         "auto.offset.reset": "earliest",
+        "enable.auto.commit": False,  # offset validé après publication : une panne Redis ne perd aucun paiement
         "key.deserializer": StringDeserializer("utf_8"),
         "value.deserializer": AvroDeserializer(SchemaRegistryClient({"url": registry})),
     })
     producteur = Producer({"bootstrap.servers": bootstrap, "linger.ms": 5})
     consommateur.subscribe(["transactions"])
 
-    cartes, modele, seuils = EtatCartesMemoire(), ModeleRegles(), seuils_par_defaut()
+    if os.getenv("REDIS_URL"):
+        from api.redis_etat import EtatCartesRedis
+
+        cartes = EtatCartesRedis.depuis_url()
+    else:
+        cartes = EtatCartesMemoire()
+    modele, seuils = ModeleRegles(), seuils_par_defaut()
     latences = Latences()
     journal = None
     if os.getenv("MONGO_URL"):  # historique client et chiffres du jour (M2-08)
@@ -108,6 +110,7 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
             producteur.poll(0)
             if journal is not None:
                 journal.enregistrer({**sortie, "decide_le": int(time.time() * 1000)})
+            consommateur.commit(message=msg, asynchronous=True)
             if (ligne := latences.ajouter(sortie["latence_ms"])):
                 print(ligne)
     except KeyboardInterrupt:

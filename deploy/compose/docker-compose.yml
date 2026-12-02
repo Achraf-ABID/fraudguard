@@ -1,5 +1,5 @@
-#  FraudGuard - environnement local (M1 + M3 + M4)
-#  Lance : Kafka, Schema Registry, PostgreSQL, SeaweedFS (S3 du Data Lake), MongoDB
+#  FraudGuard - environnement local (M1 + M2 + M3 + M4)
+#  Lance : Kafka, Schema Registry, PostgreSQL, SeaweedFS (S3 du Data Lake), MongoDB, Redis
 #  Avec --profile datalake : aussi Spark Streaming (Kafka -> S3 Bronze)
 #  Commande (depuis la racine du dépôt) :
 #    docker compose -f deploy/compose/docker-compose.yml up -d
@@ -100,7 +100,27 @@ services:
       timeout: 5s
       retries: 10
 
-  # 6. Spark Streaming : Kafka -> S3 Bronze (M3-03). Ne démarre qu'avec --profile datalake
+  # 6. Redis : état en ligne des cartes pour /score (M2-05, docs/redis_keys.md)
+  redis:
+    image: redis:7.4
+    container_name: fg-redis
+    ports:
+      - "6379:6379"   # en production : pas de port exposé hors du réseau Docker
+    # Lit REDIS_PASSWORD dans le .env à la racine du dépôt
+    env_file:
+      - ../../.env
+    command: >-
+      sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec
+      --maxmemory 256mb --maxmemory-policy noeviction'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 7. Spark Streaming : Kafka -> S3 Bronze (M3-03). Ne démarre qu'avec --profile datalake
   spark-bronze:
     image: apache/spark:3.5.5-java17-python3
     container_name: fg-spark-bronze
@@ -133,3 +153,4 @@ volumes:
   pgdata:
   s3data:
   mongodata:
+  redisdata:

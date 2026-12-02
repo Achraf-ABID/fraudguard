@@ -5,6 +5,9 @@ python-multipart>=0.0.9  # POST /upload
 psycopg[binary,pool]>=3.1  # clients, cartes, audit (PostgreSQL)
 pymongo>=4.6  # journal des décisions, alertes (MongoDB)
 numpy>=1.26  # métriques de POST /upload (ml/metrics.py)
+pandas>=2.1  # features en ligne (ml/features.py, M5-02)
+redis>=5.0  # état des cartes (docs/redis_keys.md)
 # tests
 httpx>=0.27
 mongomock>=4.1
+fakeredis>=2.23

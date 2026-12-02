@@ -36,8 +36,15 @@ def jeton(roles=("testeur",), tenant="banque-demo"):
     )
 
 
-def ms(heure: int) -> int:
-    return int(datetime(2026, 11, 30, heure, 15, tzinfo=UTC).timestamp() * 1000)
+def ms(heure: int, minute: int = 15, jour: int = 30) -> int:
+    return int(datetime(2026, 11, jour, heure, minute, tzinfo=UTC).timestamp() * 1000)
+
+
+def historique(cartes, instants, montant=50.0, card_id="carte-1", tenant="banque-demo"):
+    """Ajoute des paiements passés à la carte (comme si l'API les avait déjà décidés)."""
+    for i, t in enumerate(instants):
+        cartes.enregistrer(tenant, Transaction(**tx(transaction_id=f"passe-{i}", card_id=card_id, event_time=t,
+                                                    amount=montant)))
 
 
 def tx(**champs) -> dict:
@@ -63,7 +70,7 @@ def test_health_public():
 
 
 def test_score_paiement_ordinaire_accepte():
-    app.state.cartes.definir("banque-demo", "carte-1", montant_moyen_30j=50.0, nb_tx_1h=0)
+    historique(app.state.cartes, [ms(14, jour=j) for j in range(20, 25)])  # 5 paiements de 50 $, jours passés
     r = post_score(tx())
     assert r.status_code == 200
     corps = r.json()
@@ -76,7 +83,7 @@ def test_score_paiement_ordinaire_accepte():
 
 
 def test_score_paiement_suspect():
-    app.state.cartes.definir("banque-demo", "carte-1", montant_moyen_30j=50.0, nb_tx_1h=4)
+    historique(app.state.cartes, [ms(1, m) for m in (20, 30, 40, 50)])  # 4 paiements dans l'heure
     r = post_score(tx(amount=900.0, event_time=ms(2), category="shopping_net", distance_km=450))
     corps = r.json()
     assert corps["decision"] == "refuser"
@@ -164,7 +171,7 @@ CHAMPS_ALERTE = ("tenant_id", "transaction_id", "card_id", "event_time", "amount
 
 def test_consumer_message_suffit_pour_une_alerte():
     cartes = EtatCartesMemoire()
-    cartes.definir("banque-demo", "carte-1", montant_moyen_30j=50.0, nb_tx_1h=4, nb_tx_24h=9)
+    historique(cartes, [ms(1, m) for m in (20, 30, 40, 50)] + [ms(h, jour=29) for h in (8, 10, 12, 14, 16)])
     sortie = traiter(tx(amount=900.0, event_time=ms(2), category="shopping_net"), cartes, ModeleRegles(), SEUILS)
     assert all(sortie.get(c) is not None for c in CHAMPS_ALERTE)
     assert (sortie["amount"], sortie["category"], sortie["merchant"]) == (900.0, "shopping_net", "Rippin")

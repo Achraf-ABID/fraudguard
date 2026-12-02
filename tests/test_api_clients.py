@@ -251,11 +251,18 @@ def test_historique_motif_et_isolation():
 # --- GET /cards/{id}/profile ---------------------------------------------------------
 
 def test_profil_carte():
-    app.state.cartes.definir("banque-demo", "carte-a", nb_tx_1h=1, nb_tx_24h=6, montant_moyen_30j=54.2)
+    from api.schemas import Transaction
+
+    fin = 1_764_511_092_000  # 2025-11-30T13:58:12Z
+    instants = [fin - 30 * 86_400_000, fin - 20 * 3_600_000, fin - 5 * 3_600_000, fin - 600_000, fin]
+    for i, t in enumerate(instants):  # le 1er a 30 jours pile : hors fenêtre
+        app.state.cartes.enregistrer("banque-demo", Transaction(
+            transaction_id=f"p{i}", card_id="carte-a", event_time=t, amount=10.0 * (i + 1), category="c",
+            merchant="m", merch_lat=0, merch_long=0, distance_km=0, city_pop=1))
     r = get("/cards/carte-a/profile", "testeur")
     assert r.status_code == 200
-    assert r.json() == {"card_id": "carte-a", "statut": "active", "nb_tx_1h": 1, "nb_tx_24h": 6,
-                        "montant_moyen_30j": 54.2, "derniere_tx": None, "tranche_age": "30-39"}
+    assert r.json() == {"card_id": "carte-a", "statut": "active", "nb_tx_1h": 2, "nb_tx_24h": 4,
+                        "montant_moyen_30j": 35.0, "derniere_tx": "2025-11-30T13:58:12Z", "tranche_age": "30-39"}
     assert get("/cards/carte-b/profile", "testeur").json()["statut"] == "bloquee"
 
 
