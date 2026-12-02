@@ -16,7 +16,7 @@ design.entete("clapperboard-play", "Scénarios", "Une suite de paiements sur une
 
 
 def paiement(carte, montant, categorie, heures_avant=0.0, distance=10.0, heure=None):
-    quand = datetime.now().astimezone() - timedelta(hours=heures_avant)
+    quand = datetime.now(ui.PARIS) - timedelta(hours=heures_avant)
     if heure is not None:
         quand = quand.replace(hour=heure, minute=12)
     return {"transaction_id": uuid.uuid4().hex, "card_id": carte, "event_time": int(quand.timestamp() * 1000),
