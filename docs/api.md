@@ -194,7 +194,7 @@ Réponse (vue analyste) :
 Paramètres : `limit`, `cursor`, `depuis`, `jusqua` (dates ISO). Chaque ligne : `transaction_id`, `card_id`, `event_time`, `amount`, `category`, `merchant`, `decision`, `score`, `alert_id` (ou `null`). Même règle de motif que la fiche.
 
 ### 6. `GET /cards/{id}/profile` — profil de la carte (Redis)
-Contenu **provisoire**, figé avec `docs/redis_keys.md` (M2-03) et `docs/features.md` (M5-02) :
+Calculé depuis Redis à l'instant du dernier paiement de la carte (`docs/redis_keys.md` § 3.2) :
 ```json
 { "card_id": "9f2c…e41", "statut": "active", "nb_tx_1h": 1, "nb_tx_24h": 6, "montant_moyen_30j": 54.2, "derniere_tx": "2026-11-30T13:58:12Z", "tranche_age": "30-39" }
 ```
@@ -289,7 +289,7 @@ Une alerte peut être envoyée en `POST` vers une URL configurée par banque, av
 | Sujet | Qui | Statut |
 |---|---|---|
 | Format exact du document d'alerte | M4 (`contracts/alert.schema.json`) | à figer |
-| Contenu du profil de carte | M2-03 + M5-02 | à figer |
+| Contenu du profil de carte | M2-03 + M5-02 | figé (`docs/redis_keys.md`) |
 | Format de `tenant_id` (`banque-demo`) dans les données de test et le simulateur (`--tenant`) | M1 | à corriger |
 | Motif obligatoire aussi pour le superviseur ? | équipe | à discuter |
 | Déblocage d'une carte | équipe | hors POC pour l'instant |
