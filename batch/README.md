@@ -5,7 +5,7 @@ Le Data Lake range les données dans un stockage S3, en couches :
 | Couche | Dossier S3 | Contenu | Tâche |
 |---|---|---|---|
 | raw | `raw/sparkov/` | Les CSV Sparkov tels quels | M3-01 |
-| Bronze | `bronze/` | Le flux Kafka archivé en Parquet | M3-03 |
+| Bronze | `bronze/transactions/`, `bronze/decisions/` | Le flux Kafka archivé en Parquet, par jour (`streaming/`) | M3-03 |
 | Silver | `silver/` | Les données nettoyées | M3-04 |
 | Gold | `gold/` | Les features et indicateurs | M3-05 |
 
