@@ -1,0 +1,34 @@
+# Hypothèses H1 à H9 — tests et critères
+
+Responsable : M5 (Karim). Le POC est une démarche scientifique : chaque hypothèse a un test et un critère décidés **avant** les résultats. La soutenance présente le verdict de chacune, y compris celles qui sont rejetées.
+
+Données : base préparée par `python -m ml.donnees` ([`docs/donnees.md`](donnees.md)). Sauf mention contraire, la mesure se fait sur la période **`rejeu`** (`fraudTest.csv`) pour un modèle entraîné sur `entrainement` et réglé sur `validation`.
+
+| ID | Hypothèse | Test | Critère de validation | Mesuré par | Sprint | Verdict |
+|---|---|---|---|---|---|---|
+| H1 (métier) | La fraude se voit comme une rupture du comportement habituel de la carte | LightGBM « features brutes » (montant, catégorie, heure, distance) contre LightGBM « + features comportementales » (vélocité, écart au profil) | Gain de PR-AUC ≥ 10 points | M5 | 2 | à venir |
+| H2 (métier) | Un modèle supervisé bat les règles métier actuelles | Baseline 5 règles (`ml/baseline.py`) contre LightGBM, même période | Rappel supérieur **à taux d'alertes égal** | M5 | 2 | à venir |
+| H3 (métier) | Une détection d'anomalie capte des fraudes que le modèle supervisé rate | Isolation Forest (entraîné sur les légitimes) évalué sur les fraudes manquées par LightGBM | ≥ 15 % de ces fraudes récupérées | M5 | 2 | à venir |
+| H4 (métier) | Un seuil optimisé par le coût rapporte plus qu'un seuil à 0,5 | Courbe coût total = f(seuil) | Coût total réduit d'au moins 20 % | M5 | 2 | à venir |
+| H5 (technique) | Les features en ligne se calculent en < 50 ms avec Redis | Mesure du temps de lecture/écriture des agrégats | p95 < 50 ms à 500 tx/s | M2 + M1 | 4 | à venir |
+| H6 (technique) | Kafka absorbe le débit et permet de rejouer le flux | Test de charge + rejeu d'une journée depuis l'offset 0 | Zéro message perdu, rejeu identique | M1 | 4 | à venir |
+| H7 (data) | Le modèle reste stable dans le temps | PR-AUC sur `validation` contre `rejeu` | Écart de PR-AUC < 5 points | M5 | 3 | à venir |
+| H8 (data) | Les features calculées en batch et en ligne sont identiques | Recalcul hors ligne des features servies en ligne sur 10 000 transactions | Écart < 0,1 % | M5 + M3 | 3 | à venir |
+| H9 (data) | La structure en réseau (graphe cartes–commerçants) apporte de l'information | LightGBM avec et sans features de graphe (degré du commerçant, part de voisins fraudeurs) | Gain de PR-AUC ≥ 2 points | M5 + M3 | 3 | à venir |
+
+## Définitions communes
+
+- **Alerte** : décision `3ds` ou `refuser`.
+- **PR-AUC** : aire sous la courbe précision-rappel (average precision), adaptée à une classe à ~0,5 %. L'accuracy n'est pas utilisée (99,5 % en prédisant toujours « légitime »).
+- **Rappel à 1 % d'alertes** : part des fraudes parmi les 1 % de transactions au score le plus élevé.
+- **Coût total** : Σ montants des fraudes manquées + 5 × faux positifs + 3 × alertes (montants en $, coûts en €, additionnés tels quels).
+- Fonctions de calcul : [`ml/metrics.py`](../ml/metrics.py).
+
+## Points de départ (baseline)
+
+Les chiffres de la baseline à 5 règles (`python -m ml.baseline`) sont la référence de H2 et de H4. Ils sont recopiés ici une fois mesurés sur le vrai jeu :
+
+| Période | Précision | Rappel | Taux d'alertes | Montant intercepté | PR-AUC | Coût total |
+|---|---:|---:|---:|---:|---:|---:|
+| validation | | | | | | |
+| rejeu | | | | | | |
