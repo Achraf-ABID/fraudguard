@@ -157,6 +157,26 @@ def test_consumer_traiter_ajoute_tenant_et_carte():
     assert len(sortie["raisons"]) == 3
 
 
+# Champs que M4-04 (alerts/construction.py) exige dans « decisions »
+CHAMPS_ALERTE = ("tenant_id", "transaction_id", "card_id", "event_time", "amount", "category", "merchant",
+                 "decision", "score", "seuils", "raisons", "model_version")
+
+
+def test_consumer_message_suffit_pour_une_alerte():
+    cartes = EtatCartesMemoire()
+    cartes.definir("banque-demo", "carte-1", montant_moyen_30j=50.0, nb_tx_1h=4, nb_tx_24h=9)
+    sortie = traiter(tx(amount=900.0, event_time=ms(2), category="shopping_net"), cartes, ModeleRegles(), SEUILS)
+    assert all(sortie.get(c) is not None for c in CHAMPS_ALERTE)
+    assert (sortie["amount"], sortie["category"], sortie["merchant"]) == (900.0, "shopping_net", "Rippin")
+    assert sortie["contexte_carte"] == {"statut": "active", "nb_tx_1h": 4, "nb_tx_24h": 9, "montant_moyen_30j": 50.0}
+    assert "UTC" in next(r["libelle"] for r in sortie["raisons"] if r["feature"] == "hour")
+
+
+def test_consumer_sans_contexte_si_carte_inconnue():
+    sortie = traiter(tx(card_id="inconnue"), EtatCartesMemoire(), ModeleRegles(), SEUILS)
+    assert "contexte_carte" not in sortie
+
+
 def test_latences_p95():
     lat = Latences(tous=20)
     lignes = [lat.ajouter(float(i)) for i in range(1, 21)]

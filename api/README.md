@@ -43,7 +43,8 @@ python -m api.consumer
 ```
 
 Il lit `transactions` (Avro), décide avec le même code que `/score`, publie le résultat en JSON
-dans `decisions` (clé `card_id`) et affiche la **latence p95** toutes les 1 000 transactions.
+dans `decisions` (clé `card_id`) — avec en plus `amount`, `category`, `merchant` et `contexte_carte`
+pour fabriquer l'alerte — et affiche la **latence p95** toutes les 1 000 transactions.
 Les alertes (`3ds` et `refuser`) sont ensuite lues par M4-04.
 
 ## Le modèle provisoire

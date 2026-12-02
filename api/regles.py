@@ -55,7 +55,7 @@ class ModeleRegles:
         return {
             "feature": "hour",
             "impact": 0.2 if nuit else 0.0,
-            "libelle": f"Paiement de nuit ({heure} h)" if nuit else f"Paiement en journée ({heure} h)",
+            "libelle": f"Paiement de nuit ({heure} h UTC)" if nuit else f"Paiement en journée ({heure} h UTC)",
         }
 
     @staticmethod

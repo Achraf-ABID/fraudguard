@@ -23,12 +23,32 @@ from api.decision import decider, seuils_par_defaut
 from api.regles import ModeleRegles
 from api.schemas import Transaction
 
+CHAMPS_CONTEXTE = ("statut", "nb_tx_1h", "nb_tx_24h", "montant_moyen_30j")
+
 
 def traiter(message: dict, cartes, modele, seuils: dict) -> dict:
-    """Une transaction (dict Avro) -> le message à publier dans « decisions »."""
+    """Une transaction (dict Avro) -> le message à publier dans « decisions ».
+
+    Contient la réponse de /score + de quoi fabriquer une alerte (M4-04,
+    contracts/alert.schema.json) : tenant_id, card_id, event_time, amount,
+    category, merchant et, si la carte est connue, contexte_carte.
+    """
     tx = Transaction(**message)
-    resultat = decider(tx, message["tenant_id"], cartes, modele, seuils)
-    return {**resultat, "tenant_id": message["tenant_id"], "card_id": tx.card_id, "event_time": tx.event_time}
+    tenant_id = message["tenant_id"]
+    resultat = decider(tx, tenant_id, cartes, modele, seuils)
+    sortie = {
+        **resultat,
+        "tenant_id": tenant_id,
+        "card_id": tx.card_id,
+        "event_time": tx.event_time,
+        "amount": tx.amount,
+        "category": tx.category,
+        "merchant": tx.merchant,
+    }
+    profil = cartes.profil(tenant_id, tx.card_id)
+    if profil:
+        sortie["contexte_carte"] = {k: profil[k] for k in CHAMPS_CONTEXTE if k in profil}
+    return sortie
 
 
 class Latences:
