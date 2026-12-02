@@ -119,3 +119,15 @@ def require_role(minimum: str):
         return user
 
     return _check
+
+
+def require_role_ou_admin(minimum: str):
+    """Comme `require_role`, mais accepte aussi `admin` (endpoints d'agrégats sans donnée client)."""
+    verifier = require_role(minimum)
+
+    def _check(user: Annotated[User, Depends(current_user)]) -> User:
+        if ADMIN_ROLE in user.roles:
+            return user
+        return verifier(user)
+
+    return _check
