@@ -1,12 +1,19 @@
-"""API FraudGuard (M2-04) — squelette : /health et /score.
+"""API FraudGuard : /health, /score (M2-04) et endpoints clients, indicateurs, import (M2-08).
 
 Lancer en local (depuis la racine du dépôt) :
     uvicorn api.main:app --reload --port 8000
 Documentation interactive : http://localhost:8000/docs
+
+Stockage : en mémoire par défaut (tests, démo). Au démarrage du serveur,
+PostgreSQL est branché si POSTGRES_HOST est défini, MongoDB si MONGO_URL l'est.
 """
 
 from __future__ import annotations
 
+import logging
+import os
+import time
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
@@ -15,22 +22,65 @@ from api import erreurs
 from api.auth import User, require_role
 from api.cartes import EtatCartesMemoire
 from api.decision import decider, seuils_par_defaut
+from api.depots import AlertesMemoire, AuditMemoire, ClientsMemoire, DecisionsMemoire
 from api.regles import ModeleRegles
+from api.routes_clients import router as router_clients
 from api.schemas import ScoreResponse, Transaction
+
+log = logging.getLogger("fraudguard.api")
+
+
+def brancher_stockage(app: FastAPI) -> None:
+    """Remplace les dépôts en mémoire par PostgreSQL / MongoDB quand ils sont configurés."""
+    if os.getenv("POSTGRES_HOST"):
+        from api.depots_pg import Postgres
+
+        app.state.clients = app.state.audit = Postgres()
+    if os.getenv("MONGO_URL"):
+        from api.depots_mongo import Mongo
+
+        mongo = Mongo()
+        mongo.creer_index()
+        app.state.decisions = app.state.alertes = mongo
+
+
+@asynccontextmanager
+async def cycle_de_vie(app: FastAPI):
+    brancher_stockage(app)
+    yield
+
 
 app = FastAPI(
     title="API FraudGuard",
-    version="0.1.0",
-    description="Contrat complet : docs/api.md. Version M2-04 : /health et /score (modèle provisoire à base de règles).",
+    version="0.2.0",
+    description="Contrat complet : docs/api.md. Modèle provisoire à base de règles (en attente de M5-03).",
+    lifespan=cycle_de_vie,
 )
 erreurs.installer(app)
+app.include_router(router_clients)
 
 # Dépendances remplaçables (M2-05 : Redis, M5-03 : modèle MLflow)
 app.state.cartes = EtatCartesMemoire()
 app.state.modele = ModeleRegles()
 app.state.seuils = seuils_par_defaut()
+app.state.clients = ClientsMemoire()
+app.state.audit = AuditMemoire()
+app.state.decisions = DecisionsMemoire()
+app.state.alertes = AlertesMemoire()
 
 Testeur = Annotated[User, Depends(require_role("testeur"))]
+
+
+def journaliser(decision: dict, tx: Transaction, tenant_id: str) -> None:
+    """Ajoute la décision au journal (historique client, chiffres du jour). Ne bloque jamais /score."""
+    try:
+        app.state.decisions.enregistrer({
+            **decision, "tenant_id": tenant_id, "card_id": tx.card_id, "event_time": tx.event_time,
+            "amount": tx.amount, "category": tx.category, "merchant": tx.merchant,
+            "decide_le": int(time.time() * 1000),
+        })
+    except Exception:  # le journal ne doit jamais faire échouer la décision
+        log.exception("Journal des décisions indisponible")
 
 
 @app.get("/health", tags=["supervision"])
@@ -41,4 +91,6 @@ def health() -> dict:
 @app.post("/score", response_model=ScoreResponse, tags=["décision"])
 def score(tx: Transaction, user: Testeur) -> dict:
     """Décide pour une transaction. Le tenant_id du jeton remplace celui du corps."""
-    return decider(tx, user.tenant_id, app.state.cartes, app.state.modele, app.state.seuils)
+    decision = decider(tx, user.tenant_id, app.state.cartes, app.state.modele, app.state.seuils)
+    journaliser(decision, tx, user.tenant_id)
+    return decision

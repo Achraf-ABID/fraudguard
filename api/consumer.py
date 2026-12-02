@@ -17,6 +17,7 @@ import json
 import os
 import statistics
 import sys
+import time
 
 from api.cartes import EtatCartesMemoire
 from api.decision import decider, seuils_par_defaut
@@ -87,6 +88,12 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
 
     cartes, modele, seuils = EtatCartesMemoire(), ModeleRegles(), seuils_par_defaut()
     latences = Latences()
+    journal = None
+    if os.getenv("MONGO_URL"):  # historique client et chiffres du jour (M2-08)
+        from api.depots_mongo import Mongo
+
+        journal = Mongo()
+        journal.creer_index()
     print(f"En écoute sur « transactions » ({bootstrap}), modèle {modele.version}, seuils {seuils}")
     try:
         while True:
@@ -99,6 +106,8 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
             sortie = traiter(msg.value(), cartes, modele, seuils)
             producteur.produce("decisions", key=sortie["card_id"], value=json.dumps(sortie, ensure_ascii=False))
             producteur.poll(0)
+            if journal is not None:
+                journal.enregistrer({**sortie, "decide_le": int(time.time() * 1000)})
             if (ligne := latences.ajouter(sortie["latence_ms"])):
                 print(ligne)
     except KeyboardInterrupt:

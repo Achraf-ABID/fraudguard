@@ -293,3 +293,15 @@ Une alerte peut être envoyée en `POST` vers une URL configurée par banque, av
 | Format de `tenant_id` (`banque-demo`) dans les données de test et le simulateur (`--tenant`) | M1 | à corriger |
 | Motif obligatoire aussi pour le superviseur ? | équipe | à discuter |
 | Déblocage d'une carte | équipe | hors POC pour l'instant |
+| Colonnes `objet`, `objet_id`, `ip` de `audit_log` (l'API les remplira dès qu'elles existent) | M1 | à ajouter |
+
+## 6. Où l'API lit ses données (M2-08)
+| Donnée | Stockage | Écrit par |
+|---|---|---|
+| Clients, cartes (identités déchiffrées par pgcrypto dans la requête) | PostgreSQL `clients`, `cartes` | M1 (seed), API (blocage) |
+| Journal d'audit | PostgreSQL `audit_log` | API |
+| Historique des décisions (`/clients/{id}/transactions`, `/stats/today`) | MongoDB `decisions`, une ligne par transaction, clé unique (`tenant_id`, `transaction_id`) | consommateur Kafka et `POST /score` |
+| Alertes ouvertes, `alert_id` d'une transaction | MongoDB `alerts` | M4 |
+
+`/stats/today` compte les décisions prises aujourd'hui (champ `decide_le`, heure du serveur en UTC) : les dates Sparkov rejouées sont anciennes.
+Sans `POSTGRES_HOST` ni `MONGO_URL`, l'API garde tout en mémoire (tests, démo).

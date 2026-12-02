@@ -1,0 +1,78 @@
+"""Clients, cartes et journal d'audit dans PostgreSQL (schéma oltp/schema.sql).
+
+Les identités sont déchiffrées par pgcrypto avec PGCRYPTO_KEY, dans la requête :
+la clé ne quitte pas l'API et les colonnes restent chiffrées sur disque.
+"""
+
+from __future__ import annotations
+
+import os
+
+_COLONNES_CLIENT = """
+    c.client_id, c.tenant_id, c.ville, c.tranche_age,
+    pgp_sym_decrypt(c.prenom_chiffre, %(cle)s) AS prenom,
+    pgp_sym_decrypt(c.nom_chiffre, %(cle)s) AS nom,
+    CASE WHEN c.adresse_chiffre IS NULL THEN NULL ELSE pgp_sym_decrypt(c.adresse_chiffre, %(cle)s) END AS adresse,
+    CASE WHEN c.date_naissance_chiffre IS NULL THEN NULL
+         ELSE pgp_sym_decrypt(c.date_naissance_chiffre, %(cle)s) END AS date_naissance,
+    CASE WHEN c.metier_chiffre IS NULL THEN NULL ELSE pgp_sym_decrypt(c.metier_chiffre, %(cle)s) END AS metier
+"""
+
+
+def dsn_depuis_env() -> str:
+    return (
+        f"host={os.getenv('POSTGRES_HOST', 'localhost')} port={os.getenv('POSTGRES_PORT', '5432')} "
+        f"dbname={os.getenv('POSTGRES_DB', 'fraudguard')} user={os.getenv('POSTGRES_USER', 'fraudguard')} "
+        f"password={os.getenv('POSTGRES_PASSWORD', '')}"
+    )
+
+
+class Postgres:
+    """Implémente DepotClients et JournalAudit (api/depots.py)."""
+
+    def __init__(self, dsn: str | None = None, cle: str | None = None) -> None:
+        from psycopg.rows import dict_row
+        from psycopg_pool import ConnectionPool
+
+        self.cle = cle if cle is not None else os.getenv("PGCRYPTO_KEY", "")
+        self.pool = ConnectionPool(dsn or dsn_depuis_env(), min_size=1, max_size=5,
+                                   kwargs={"row_factory": dict_row}, open=True)
+
+    def _lire(self, sql: str, params: dict) -> list[dict]:
+        with self.pool.connection() as conn:
+            return conn.execute(sql, {"cle": self.cle, **params}).fetchall()
+
+    # DepotClients
+    def rechercher(self, tenant_id: str, q: str) -> list[dict]:
+        sql = f"""
+            SELECT * FROM (SELECT {_COLONNES_CLIENT} FROM clients c WHERE c.tenant_id = %(t)s) x
+            WHERE (x.prenom || ' ' || x.nom) ILIKE %(motif)s OR x.ville ILIKE %(motif)s
+               OR x.client_id::text = %(q)s
+            ORDER BY x.client_id LIMIT 500
+        """
+        return self._lire(sql, {"t": tenant_id, "q": q, "motif": f"%{q}%"})
+
+    def client(self, tenant_id: str, client_id: int) -> dict | None:
+        lignes = self._lire(f"SELECT {_COLONNES_CLIENT} FROM clients c WHERE c.tenant_id = %(t)s AND c.client_id = %(id)s",
+                            {"t": tenant_id, "id": client_id})
+        return lignes[0] if lignes else None
+
+    def cartes(self, tenant_id: str, client_id: int) -> list[dict]:
+        return self._lire("SELECT card_id, client_id, tenant_id, derniers_4, statut FROM cartes "
+                          "WHERE tenant_id = %(t)s AND client_id = %(id)s ORDER BY card_id",
+                          {"t": tenant_id, "id": client_id})
+
+    def carte(self, tenant_id: str, card_id: str) -> dict | None:
+        lignes = self._lire("SELECT card_id, client_id, tenant_id, derniers_4, statut FROM cartes "
+                            "WHERE tenant_id = %(t)s AND card_id = %(c)s", {"t": tenant_id, "c": card_id})
+        return lignes[0] if lignes else None
+
+    # JournalAudit
+    def tracer(self, tenant_id, utilisateur, role, action, client_id=None, motif=None) -> None:
+        # TODO (correctif M1 en attente) : ajouter objet, objet_id et ip quand audit_log les aura.
+        with self.pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO audit_log (tenant_id, utilisateur, role, action, client_id, motif) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (tenant_id, utilisateur, role, action, client_id, motif),
+            )
