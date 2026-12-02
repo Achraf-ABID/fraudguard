@@ -67,12 +67,13 @@ de la clé 2. C'est la seule façon d'avoir des fenêtres glissantes exactes, é
 - **Écriture après la décision**, en une transaction (`MULTI`) :
   ```
   ZADD   clé t membre
-  ZREMRANGEBYSCORE clé -inf (t_max-30j      # t_max = plus grand score de la clé
+  ZREMRANGEBYSCORE clé -inf t-30j           # t = event_time du paiement écrit
   ZREMRANGEBYRANK  clé 0 -1001              # garde-fou : 1 000 paiements au plus par carte
   EXPIRE clé 2678400                        # 31 jours
   ```
-  Le nettoyage se fait par rapport au **dernier** paiement de la carte, pas à l'horloge du serveur. Ainsi, un rejeu des
-  données Sparkov de 2019 garde bien ses 30 jours d'historique.
+  Le nettoyage se fait par rapport au **temps du paiement écrit**, jamais à l'horloge du serveur. Ainsi, un rejeu des
+  données Sparkov de 2019 garde bien ses 30 jours d'historique. Comme t ≤ dernier paiement, un paiement arrivé en retard
+  ne retire jamais un paiement encore utile, et aucun script n'est nécessaire.
 - **Ordre** : le topic `transactions` a `card_id` pour clé, donc les paiements d'une carte arrivent dans l'ordre à un seul
   consommateur. Un paiement en retard est lu correctement, car la lecture filtre par `event_time`.
 
