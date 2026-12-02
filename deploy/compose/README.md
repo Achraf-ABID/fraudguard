@@ -23,6 +23,7 @@ docker exec -it fg-postgres psql -U fraudguard -d fraudguard -c "\dt"   # 5 tabl
 | Schema Registry | `http://localhost:8081` |
 | PostgreSQL | `localhost:5432` |
 | S3 du Data Lake (SeaweedFS) | `http://localhost:8333` |
+| Alertes (MongoDB) | `mongodb://localhost:27017` |
 
 ## Arrêter
 ```bash
