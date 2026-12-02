@@ -1,5 +1,6 @@
 #  FraudGuard - environnement local (M1 + M3 + M4)
 #  Lance : Kafka, Schema Registry, PostgreSQL, SeaweedFS (S3 du Data Lake), MongoDB
+#  Avec --profile datalake : aussi Spark Streaming (Kafka -> S3 Bronze)
 #  Commande (depuis la racine du dépôt) :
 #    docker compose -f deploy/compose/docker-compose.yml up -d
 
@@ -98,6 +99,35 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # 6. Spark Streaming : Kafka -> S3 Bronze (M3-03). Ne démarre qu'avec --profile datalake
+  spark-bronze:
+    image: apache/spark:3.5.5-java17-python3
+    container_name: fg-spark-bronze
+    profiles: ["datalake"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_started
+    env_file:
+      - ../../.env
+    environment:
+      KAFKA_BOOTSTRAP: kafka:29092
+      S3_ENDPOINT: http://seaweedfs:8333
+      PYTHONPATH: /app
+    working_dir: /app
+    volumes:
+      - ../..:/app:ro
+    # Au premier démarrage, Spark télécharge ses connecteurs Kafka, Avro et S3 (quelques minutes)
+    entrypoint: ["/opt/spark/bin/spark-submit"]
+    command:
+      - --conf
+      - spark.jars.ivy=/tmp/.ivy2
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5,org.apache.spark:spark-avro_2.12:3.5.5,org.apache.hadoop:hadoop-aws:3.3.4
+      - streaming/bronze.py
+    restart: unless-stopped
 
 volumes:
   pgdata:
