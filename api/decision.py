@@ -49,6 +49,24 @@ def contexte_carte(fiche: dict | None, valeurs: dict) -> dict:
     }
 
 
+def profil_modele(fiche: dict | None, ctx: dict, resume: dict | None, valeurs: dict) -> dict:
+    """Ce que reçoit `modele.evaluer(tx, profil)` : de quoi servir les règles (M2-04) ET le modèle de M5.
+
+    - `features` : les 22 valeurs déjà calculées (même code qu'hors ligne, test H8) ;
+    - `tranche_age`, `historique`, `taux_fraude_*` : le format de docs/features.md § 4 attendu par
+      ml.modele.ModeleFraudGuard, qui recalcule alors exactement les mêmes features.
+    """
+    return {
+        **(resume or {}),
+        "tranche_age": (fiche or {}).get("tranche_age"),
+        "historique": [{"event_time": t, "montant": m, "categorie": c, "commercant": k}
+                       for t, m, c, k in ctx["historique"]],
+        "taux_fraude_commercant": ctx["taux_commercant"],
+        "taux_fraude_categorie": ctx["taux_categorie"],
+        "features": valeurs,
+    }
+
+
 def features_en_ligne(tx: Transaction, ctx: dict) -> dict:
     """Les 22 features d'un paiement, à partir du contexte lu dans l'état des cartes (même code qu'hors ligne)."""
     return ProfilCarte(ctx["historique"]).features(
@@ -68,8 +86,7 @@ def decider(tx: Transaction, tenant_id: str, cartes: EtatCartes, modele, seuils:
         score = 1.0
         raisons = [{"feature": "carte_bloquee", "impact": 1.0, "libelle": "Carte bloquée : paiement refusé"}]
     else:
-        profil = {**resume, "features": valeurs} if historique else None
-        score, raisons = modele.evaluer(tx, profil)
+        score, raisons = modele.evaluer(tx, profil_modele(fiche, ctx, resume, valeurs))
         raisons = raisons[:3]
         if not historique:
             raisons = raisons[:2] + [

@@ -241,3 +241,32 @@ def test_amorcage(etat):
     assert [t.transaction_id for t in gardes if t.card_id == "A"] == ["t0003", "t0004", "t0005"]
     assert etat.enregistrer_lot("b", gardes) == 4
     assert etat.r.zcard(cle_tx("b", "A")) == 3 and etat.r.zcard(cle_tx("b", "B")) == 1
+
+
+def test_le_modele_recoit_historique_et_features():
+    """Le modèle de M5 (ml.modele) recalcule ses features depuis profil['historique'] : il doit le recevoir."""
+    from ml.features import ProfilCarte
+
+    recus = []
+
+    class Espion(ModeleRegles):
+        def evaluer(self, tx, profil):
+            recus.append(profil)
+            return super().evaluer(tx, profil)
+
+    etat = EtatCartesMemoire()
+    etat.definir("b", "A", tranche_age="50-59")
+    etat.definir_taux("b", "commercant", {"M1": 0.03})
+    for i in range(3):
+        decider(tx(i, t=T0 + i * 10 * MIN), "b", etat, Espion(), seuils_par_defaut())
+    premier, dernier = recus[0], recus[-1]
+    assert premier["historique"] == [] and premier["tranche_age"] == "50-59"  # carte sans passé : profil quand même
+    assert len(dernier["historique"]) == 2 and dernier["taux_fraude_commercant"] == 0.03
+    # le même calcul que ml.modele.ModeleFraudGuard.features() donne les mêmes valeurs
+    historique = [(pd.Timestamp(p["event_time"]), p["montant"], p["categorie"], p["commercant"])
+                  for p in dernier["historique"]]
+    t = tx(2, t=T0 + 20 * MIN)
+    recalcul = ProfilCarte(historique).features(
+        {**t.model_dump(), "event_time": pd.Timestamp(t.event_time, unit="ms")}, tranche_age="50-59",
+        taux_commercant=0.03, taux_categorie=None)
+    assert recalcul == dernier["features"]
