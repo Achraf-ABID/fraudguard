@@ -1,0 +1,110 @@
+{
+  "validation": {
+    "transactions": 371825,
+    "fraudes": 2286,
+    "global": {
+      "matrice_confusion": {
+        "vp": 1542,
+        "fp": 13217,
+        "fn": 744,
+        "vn": 356322
+      },
+      "precision": 0.1045,
+      "rappel": 0.6745,
+      "montant_intercepte": 1131767.15,
+      "part_montant_intercepte": 0.9275,
+      "taux_alertes": 0.03969,
+      "taux_faux_positifs": 0.03555,
+      "cout_total": 198860.59
+    },
+    "pr_auc": 0.279,
+    "rappel_a_1pct_alertes": 0.4917,
+    "cout_sans_detection": 1220265.74,
+    "par_regle": {
+      "montant_nuit": {
+        "alertes": 2865,
+        "vp": 1287,
+        "precision": 0.4492,
+        "rappel": 0.563
+      },
+      "rafale": {
+        "alertes": 0,
+        "vp": 0,
+        "precision": 0.0,
+        "rappel": 0.0
+      },
+      "voyage_impossible": {
+        "alertes": 6808,
+        "vp": 191,
+        "precision": 0.0281,
+        "rappel": 0.0836
+      },
+      "montant_anormal": {
+        "alertes": 7424,
+        "vp": 1061,
+        "precision": 0.1429,
+        "rappel": 0.4641
+      },
+      "gros_achat_en_ligne": {
+        "alertes": 1967,
+        "vp": 798,
+        "precision": 0.4057,
+        "rappel": 0.3491
+      }
+    }
+  },
+  "rejeu": {
+    "transactions": 555719,
+    "fraudes": 2145,
+    "global": {
+      "matrice_confusion": {
+        "vp": 1437,
+        "fp": 23643,
+        "fn": 708,
+        "vn": 529931
+      },
+      "precision": 0.0573,
+      "rappel": 0.6699,
+      "montant_intercepte": 1055320.83,
+      "part_montant_intercepte": 0.9312,
+      "taux_alertes": 0.04513,
+      "taux_faux_positifs": 0.04254,
+      "cout_total": 271458.85
+    },
+    "pr_auc": 0.2176,
+    "rappel_a_1pct_alertes": 0.5049,
+    "cout_sans_detection": 1133324.68,
+    "par_regle": {
+      "montant_nuit": {
+        "alertes": 3600,
+        "vp": 1200,
+        "precision": 0.3333,
+        "rappel": 0.5594
+      },
+      "rafale": {
+        "alertes": 2,
+        "vp": 1,
+        "precision": 0.5,
+        "rappel": 0.0005
+      },
+      "voyage_impossible": {
+        "alertes": 14150,
+        "vp": 190,
+        "precision": 0.0134,
+        "rappel": 0.0886
+      },
+      "montant_anormal": {
+        "alertes": 10344,
+        "vp": 984,
+        "precision": 0.0951,
+        "rappel": 0.4587
+      },
+      "gros_achat_en_ligne": {
+        "alertes": 2594,
+        "vp": 773,
+        "precision": 0.298,
+        "rappel": 0.3604
+      }
+    }
+  }
+}

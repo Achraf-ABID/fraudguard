@@ -1,0 +1,32 @@
+# ml/ — Data science (M5)
+
+| Fichier | Rôle | Tâche |
+|---|---|---|
+| `donnees.py` | Réunit `fraudTrain` + `fraudTest`, nettoie, minimise, trie, découpe dans le temps | M5-01 |
+| `eda.py` | Tableaux de l'analyse exploratoire (`python -m ml.eda` → `resultats/eda.md`) | M5-01 |
+| `baseline.py` | Baseline 5 règles, mesurée (`python -m ml.baseline` → `resultats/baseline.json`) | M5-01 |
+| `metrics.py` | Matrice de confusion, précision, rappel, montant intercepté, coût, PR-AUC (aussi pour `POST /upload`) | M5-01 / M5-07 |
+| `notebooks/01_eda.ipynb` | Notebook d'EDA, qui s'appuie sur `eda.py` | M5-01 |
+
+Détails des données et du découpage : [`docs/donnees.md`](../docs/donnees.md). Hypothèses : [`docs/hypotheses.md`](../docs/hypotheses.md).
+
+## Lancer
+
+```bash
+pip install -r ml/requirements.txt
+# fraudTrain.csv et fraudTest.csv dans data/ (ou --source s3 pour les prendre dans raw/sparkov/)
+# CARD_SALT rempli dans .env (le même que l'équipe, pour que card_id corresponde à Kafka et Redis)
+python -m ml.donnees
+python -m ml.eda
+python -m ml.baseline
+pip install jupyter && jupyter notebook ml/notebooks/01_eda.ipynb
+```
+
+Durées constatées sur 1,85 M de lignes : préparation ≈ 15 s, EDA ≈ 3 s, baseline ≈ 3 s.
+
+## Règles
+
+- Jamais de données ni de modèles dans Git : la base préparée va dans `data/ml/`, les modèles dans MLflow.
+- Notebooks : sorties effacées avant commit (`pip install nbstripout && nbstripout --install`).
+- Toute feature n'utilise que le passé de la transaction (point-in-time) ; jamais `is_fraud` en entrée.
+- `ml/resultats/` contient des chiffres agrégés (aucune donnée personnelle) : ils peuvent être commités pour les slides.

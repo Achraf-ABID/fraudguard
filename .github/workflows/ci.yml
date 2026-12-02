@@ -21,6 +21,7 @@ jobs:
         run: |
           pip install ruff==0.16.9 pytest
           pip install -r api/requirements.txt
+          pip install -r ml/requirements.txt
 
       - name: Lint
         run: ruff check .
