@@ -81,6 +81,7 @@ def test_reponse_score_conforme():
                                   "distance_km": 900.0, "city_pop": 1})
     assert set(r) == {"transaction_id", "decision", "score", "seuils", "raisons", "model_version", "latence_ms"}
     assert r["decision"] in {"accepter", "3ds", "refuser"}
+    assert len(r["raisons"]) == 3  # toujours 3 raisons, comme l'API
     assert r["raisons"][-1]["feature"] == "carte_sans_historique"
 
 
