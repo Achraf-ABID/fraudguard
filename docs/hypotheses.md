@@ -26,9 +26,16 @@ Données : base préparée par `python -m ml.donnees` ([`docs/donnees.md`](donne
 
 ## Points de départ (baseline)
 
-Les chiffres de la baseline à 5 règles (`python -m ml.baseline`) sont la référence de H2 et de H4. Ils sont recopiés ici une fois mesurés sur le vrai jeu :
+Les chiffres de la baseline à 5 règles (`python -m ml.baseline`, mesurés le 02/12/2026 sur le vrai jeu) sont la référence de H2 et de H4. Détail par règle : `ml/resultats/baseline.json`.
 
-| Période | Précision | Rappel | Taux d'alertes | Montant intercepté | PR-AUC | Coût total |
-|---|---:|---:|---:|---:|---:|---:|
-| validation | | | | | | |
-| rejeu | | | | | | |
+| Période | Précision | Rappel | Taux d'alertes | Montant intercepté | PR-AUC | Rappel à 1 % d'alertes | Coût total (sans détection) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| validation | 10,4 % | 67,5 % | 3,97 % | 1 131 767 (92,8 %) | 0,279 | 49,2 % | 198 861 (1 220 266) |
+| rejeu | **5,7 %** | **67,0 %** | 4,51 % | 1 055 321 (93,1 %) | 0,218 | 50,5 % | **271 459** (1 133 325) |
+
+Ce que montre la baseline (période rejeu) :
+
+- `montant_nuit` est la meilleure règle (précision 33 %, rappel 56 %) ; `gros_achat_en_ligne` suit (30 %, 36 %).
+- `rafale` (≥ 5 paiements en 10 min) ne se déclenche presque jamais : les fraudes Sparkov s'étalent sur ~2 jours.
+- `voyage_impossible` produit 14 150 alertes pour 190 fraudes (précision 1,3 %) : la position des commerçants Sparkov est aléatoire autour du client, la vitesse implicite n'a pas de sens ici.
+- Les règles détectent les deux tiers des fraudes mais avec 17 fausses alertes pour 1 vraie : c'est la marge que le modèle doit gagner (H2 se juge **à taux d'alertes égal**, soit 4,5 %).

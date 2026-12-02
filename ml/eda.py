@@ -137,7 +137,7 @@ def rapport_markdown(df: pd.DataFrame) -> str:
         ),
     ]
     for titre, fonction in TABLEAUX.items():
-        lignes += ["", f"## {titre}", "", fonction(df).to_markdown()]
+        lignes += ["", f"## {titre}", "", fonction(df).astype(object).to_markdown()]  # object : pas de 1.3e+06
     return "\n".join(lignes) + "\n"
 
 
