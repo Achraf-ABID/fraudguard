@@ -1,0 +1,59 @@
+# Modèle de détection — v0 (M5-03)
+
+Responsable : M5 (Karim). Relecteur : M2 (Achraf, branchement dans l'API).
+Code : [`ml/train.py`](../ml/train.py) (entraînement), [`ml/modele.py`](../ml/modele.py) (utilisation par l'API).
+
+## 1. Ce qu'est la v0
+
+| | |
+|---|---|
+| Algorithme | LightGBM (arbres de gradient boosting), classification binaire fraude / légitime |
+| Entrées | les 22 features de [`docs/features.md`](features.md), dans l'ordre de `ml.features.FEATURES` |
+| Apprentissage | période `entrainement` (02/2019 → 12/2019) |
+| Arrêt anticipé | sur la période `validation` (01/2020 → 21/06/2020), métrique : PR-AUC |
+| Test final | période `rejeu` (`fraudTest.csv`) — jamais vue pendant l'apprentissage ni le réglage |
+| Sortie | `score` ∈ [0, 1] (probabilité de fraude) et 3 raisons (contributions SHAP de LightGBM) |
+| Paramètres | `ml/train.py`, `PARAMS` ; graine fixe : deux entraînements donnent le même modèle |
+
+M5-04 ajoutera Isolation Forest (H3) et les graphiques SHAP ; le Sprint 2 optimisera les seuils par le coût (H4).
+
+## 2. MLflow
+
+Chaque entraînement crée un **run** dans l'expérience `fraudguard-m5` : paramètres, métriques (`validation_pr_auc`,
+`rejeu_pr_auc`, rappel à taux d'alertes égal à la baseline, coûts…), liste des features (`features.json`),
+résultats complets (`resultats.json`), importance des features, et le modèle lui-même.
+
+Le modèle est inscrit au **registre** sous le nom `fraudguard` (versions 1, 2, 3…). L'alias **`champion`** désigne
+la version utilisée par l'API. Règle de promotion : une nouvelle version ne devient `champion` que s'il n'y en a pas
+encore, ou si elle **bat le champion actuel en PR-AUC sur la validation**. Le réentraînement quotidien (Airflow) suivra
+la même règle.
+
+| Où | Adresse MLflow |
+|---|---|
+| Poste de chacun (par défaut) | `sqlite:///data/ml/mlflow.db`, modèles dans `data/ml/mlartifacts/` (hors Git) |
+| Serveur de l'équipe (à ajouter au docker compose / en ligne, M2) | variable `MLFLOW_TRACKING_URI`, ex. `http://mlflow:5000` |
+
+Interface : `mlflow ui --backend-store-uri sqlite:///data/ml/mlflow.db` puis http://localhost:5000.
+
+## 3. Brancher le modèle dans l'API (M2)
+
+`ModeleFraudGuard` a exactement l'interface du modèle provisoire `api/regles.py` (`version`, `evaluer(tx, profil)`).
+Dans `api/main.py`, une ligne remplace l'autre :
+
+```python
+from ml.modele import ModeleFraudGuard
+
+app.state.modele = ModeleFraudGuard.charger()   # models:/fraudguard@champion, via MLFLOW_TRACKING_URI
+```
+
+`evaluer` accepte directement un `api.schemas.Transaction`. Le profil de carte attendu est décrit dans
+[`docs/features.md`](features.md) § 4 : `tranche_age`, `historique` (paiements des 30 derniers jours) et, s'ils existent,
+`taux_fraude_commercant` / `taux_fraude_categorie`. Tant que le profil Redis ne contient pas l'historique (M2-05),
+le modèle traite la carte comme sans passé : il marche, mais avec moins d'information qu'à l'entraînement.
+
+Sans MLflow (test, démo hors ligne) : `ModeleFraudGuard.depuis_fichier("modele.txt")` charge un modèle LightGBM texte.
+
+## 4. Résultats
+
+Chiffres du dernier entraînement : [`ml/resultats/modele_v0.md`](../ml/resultats/modele_v0.md) (généré par
+`python -m ml.train`), comparés à la baseline 5 règles **à taux d'alertes égal** (critère de H2).
