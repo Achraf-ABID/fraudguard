@@ -35,3 +35,8 @@ docker compose -f deploy/compose/docker-compose.yml down -v     # efface aussi l
 
 > Le S3 local est **SeaweedFS** et non MinIO : depuis septembre 2026, MinIO ne publie plus d'images Docker gratuites.
 > Les clés S3 sont celles du `.env` (`S3_ACCESS_KEY`, `S3_SECRET_KEY`). Dépôt de Sparkov dans `raw/` : voir `batch/README.md`.
+
+## Data Lake : Spark Streaming (M3)
+
+`docker compose -f deploy/compose/docker-compose.yml --profile datalake up -d` démarre aussi
+`fg-spark-bronze`, qui archive Kafka dans `s3://fraudguard/bronze/`. Voir `streaming/README.md`.
