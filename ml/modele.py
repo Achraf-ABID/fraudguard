@@ -33,7 +33,7 @@ from ml.features import CATEGORIES, FEATURES, ProfilCarte
 
 NOM_MODELE = "fraudguard"
 ALIAS_PRODUCTION = "champion"
-SCORE_ANOMALIE = 0.5  # = seuil 3-D Secure par défaut de l'API : une anomalie déclenche au moins un contrôle
+SCORE_ANOMALIE = 0.5  # seuil 3-D Secure par défaut de l'API ; remplacé par le seuil recommandé (M5-05) s'il existe
 CHEMIN_ANOMALIE = "anomalie/detecteur.joblib"
 
 
@@ -88,11 +88,15 @@ def _tx_en_dict(tx) -> dict:
 
 
 class ModeleFraudGuard:
-    def __init__(self, booster, version: str, anomalie=None, utiliser_anomalie: bool = False):
+    def __init__(self, booster, version: str, anomalie=None, utiliser_anomalie: bool = False,
+                 seuils_recommandes: dict | None = None):
         self.booster = booster
         self.version = version
         self.anomalie = anomalie  # ml.anomalie.DetecteurAnomalie ou None
         self.utiliser_anomalie = bool(utiliser_anomalie and anomalie is not None)
+        # Réglage choisi par le coût (M5-05, ml.seuils) : l'API peut s'en servir comme seuils par défaut
+        self.seuils_recommandes = seuils_recommandes
+        self.score_anomalie = (seuils_recommandes or {}).get("seuil_3ds", SCORE_ANOMALIE)
 
     # ------------------------------------------------------------ chargement
     @classmethod
@@ -106,13 +110,18 @@ class ModeleFraudGuard:
         uri = uri or f"models:/{NOM_MODELE}@{ALIAS_PRODUCTION}"
         booster = mlflow.lightgbm.load_model(uri)
         booster = getattr(booster, "booster_", booster)
-        version, run_id = uri.split("/")[-1], None
+        version, run_id, etiquettes = uri.split("/")[-1], None, {}
         if "@" in version:  # alias -> numéro de version
             nom, alias = version.split("@")
             mv = MlflowClient().get_model_version_by_alias(nom, alias)
-            version, run_id = f"{nom}@{mv.version}", mv.run_id
+            version, run_id, etiquettes = f"{nom}@{mv.version}", mv.run_id, dict(mv.tags or {})
         anomalie, utiliser = cls._charger_anomalie(run_id)
-        return cls(booster, f"lightgbm-{version}", anomalie, utiliser)
+        seuils = None
+        if "seuil_3ds" in etiquettes and "seuil_refus" in etiquettes:  # écrits par python -m ml.seuils (M5-05)
+            seuils = {"seuil_3ds": float(etiquettes["seuil_3ds"]), "seuil_refus": float(etiquettes["seuil_refus"])}
+        if "utiliser_anomalie" in etiquettes:  # M5-05 peut désactiver le détecteur après le choix des seuils
+            utiliser = etiquettes["utiliser_anomalie"] == "true"
+        return cls(booster, f"lightgbm-{version}", anomalie, utiliser, seuils)
 
     @staticmethod
     def _charger_anomalie(run_id: str | None):
@@ -171,7 +180,7 @@ class ModeleFraudGuard:
         if self.utiliser_anomalie:
             anomalie = float(self.anomalie.score(x)[0])
             if anomalie >= self.anomalie.seuil:
-                score = max(score, SCORE_ANOMALIE)
+                score = max(score, self.score_anomalie)
                 raisons = [{"feature": "anomalie", "impact": round(anomalie, 4),
                             "libelle": f"Comportement très inhabituel (plus étrange que {anomalie:.0%} "
                                        "des paiements normaux)"}, *raisons[:2]]

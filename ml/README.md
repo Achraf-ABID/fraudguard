@@ -11,6 +11,7 @@
 | `modele.py` | `ModeleFraudGuard` : le modèle tel que l'API l'appelle (`evaluer(tx, profil)` → score + 3 raisons SHAP) | M5-03 |
 | `anomalie.py` | Isolation Forest appris sur les paiements légitimes (H3) | M5-04 |
 | `explication.py` | Valeurs SHAP de LightGBM, importance globale et graphiques | M5-04 |
+| `seuils.py` | Seuils accepter / 3DS / refuser choisis par le coût, sensibilité, simulation (H4) | M5-05 |
 | `features.py` | Les 22 features : calcul hors ligne (`calculer_features`) et en ligne pour l'API (`ProfilCarte`), mêmes valeurs (H8) | M5-02 |
 
 Détails des données et du découpage : [`docs/donnees.md`](../docs/donnees.md). Features : [`docs/features.md`](../docs/features.md). Hypothèses : [`docs/hypotheses.md`](../docs/hypotheses.md).
@@ -26,6 +27,7 @@ python -m ml.eda
 python -m ml.baseline
 python -m ml.features   # -> data/ml/features.parquet + resultats/features.md
 python -m ml.train      # -> modèle dans MLflow + resultats/modele_v1.md + graphiques SHAP
+python -m ml.seuils     # -> resultats/seuils.md + seuils recommandés dans MLflow
 mlflow ui --backend-store-uri sqlite:///data/ml/mlflow.db   # interface MLflow : http://localhost:5000
 pip install jupyter && jupyter notebook ml/notebooks/01_eda.ipynb
 ```

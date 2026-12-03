@@ -22,6 +22,7 @@ Données : base préparée par `python -m ml.donnees` ([`docs/donnees.md`](donne
 - **PR-AUC** : aire sous la courbe précision-rappel (average precision), adaptée à une classe à ~0,5 %. L'accuracy n'est pas utilisée (99,5 % en prédisant toujours « légitime »).
 - **Rappel à 1 % d'alertes** : part des fraudes parmi les 1 % de transactions au score le plus élevé.
 - **Coût total** : Σ montants des fraudes manquées + 5 × faux positifs + 3 × alertes (montants en $, coûts en €, additionnés tels quels).
+- **Coût à trois zones (M5-05, H4)** : en plus, deux hypothèses : le 3-D Secure stoppe **90 %** des fraudes, et refuser un client légitime coûte **25 €** (vente perdue, client mécontent). Leur effet sur les seuils est mesuré (`ml/resultats/seuils.md`, sensibilité). Détail : `docs/modele.md` § 7.
 - Fonctions de calcul : [`ml/metrics.py`](../ml/metrics.py).
 
 ## Points de départ (baseline)
