@@ -1,0 +1,10 @@
+# Feast : mêmes features pour l'entraînement et la production (M3-06). Mode d'emploi : features/README.md
+project: fraudguard
+provider: local
+registry: data/registry.db
+offline_store:
+  type: file
+online_store:
+  type: sqlite
+  path: data/online_store.db
+entity_key_serialization_version: 3

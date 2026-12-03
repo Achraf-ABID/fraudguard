@@ -1,0 +1,4 @@
+# Fichiers que « feast apply » ne doit pas lire (outils, pas des définitions)
+__init__.py
+preparer.py
+ecart.py
