@@ -264,6 +264,61 @@ class DemoApi:
                 "alertes_ouvertes": sum(1 for a in self._alertes.values() if a["statut"] == "ouverte"),
                 "taux_fraude": round(refus / len(du_jour), 4) if du_jour else 0.0, "latence_p95_ms": 4}
 
+    def indicateurs(self) -> dict:
+        """Indicateurs par jour, catégorie et modèle, avec les colonnes de l'entrepôt de M3-10
+        (docs/datalake.md § 3.4 à 3.6), calculés sur les paiements de la démo.
+        Une alerte confirmée compte comme fraude connue, une fausse alerte comme paiement honnête."""
+        if self.role != ADMIN_ROLE:
+            self._exiger("testeur")
+        fraude = {a["transaction_id"]: a["statut"] == "confirmee" for a in self._alertes.values()
+                  if a["statut"] != "ouverte"}
+        calcule_le = _iso(_maintenant())
+
+        def jour(t: dict) -> str:
+            return datetime.fromtimestamp(t["event_time"] / 1000, PARIS).date().isoformat()
+
+        def agreger(lignes: list[dict]) -> dict:
+            n = len(lignes)
+            nb = {d: sum(1 for t in lignes if t["decision"] == d) for d in ("accepter", "3ds", "refuser")}
+            fraudes = sum(1 for t in lignes if fraude.get(t["transaction_id"]))
+            etiquetees = sum(1 for t in lignes if t["transaction_id"] in fraude)
+            return {"transactions": n, "montant_total": round(sum(t["amount"] for t in lignes), 2),
+                    "decisions_accepter": nb["accepter"], "decisions_3ds": nb["3ds"],
+                    "decisions_refuser": nb["refuser"], "taux_3ds": round(nb["3ds"] / n, 4) if n else 0.0,
+                    "taux_refus": round(nb["refuser"] / n, 4) if n else 0.0,
+                    "score_moyen": round(sum(t["score"] for t in lignes) / n, 4) if n else 0.0,
+                    "fraudes_connues": fraudes, "taux_fraude": round(fraudes / etiquetees, 4) if etiquetees else None}
+
+        par_jour: dict[str, list] = {}
+        for t in self._transactions:
+            par_jour.setdefault(jour(t), []).append(t)
+        jours, categories, performance = [], [], []
+        for date_j, lignes in sorted(par_jour.items()):
+            jours.append({"tenant_id": TENANT, "event_date": date_j, **agreger(lignes),
+                          "latence_p95_ms": 4.0, "calcule_le": calcule_le})
+            for categorie in sorted({t["category"] for t in lignes}):
+                ligne = agreger([t for t in lignes if t["category"] == categorie])
+                categories.append({"tenant_id": TENANT, "event_date": date_j, "category": categorie, **ligne,
+                                   "calcule_le": calcule_le})
+            connues = [t for t in lignes if t["transaction_id"] in fraude]
+            bloquees = [t for t in connues if fraude[t["transaction_id"]] and t["decision"] != "accepter"]
+            manquees = [t for t in connues if fraude[t["transaction_id"]] and t["decision"] == "accepter"]
+            fausses = [t for t in connues if not fraude[t["transaction_id"]] and t["decision"] != "accepter"]
+            nb_b, nb_m, nb_f = len(bloquees), len(manquees), len(fausses)
+            performance.append({
+                "tenant_id": TENANT, "event_date": date_j, "model_version": MODELE, "etiquetees": len(connues),
+                "fraudes_bloquees": nb_b, "fraudes_manquees": nb_m, "fausses_alertes": nb_f,
+                "precision": round(nb_b / (nb_b + nb_f), 4) if nb_b + nb_f else None,
+                "rappel": round(nb_b / (nb_b + nb_m), 4) if nb_b + nb_m else None,
+                "montant_fraude_bloque": round(sum(t["amount"] for t in bloquees), 2),
+                "montant_fraude_manque": round(sum(t["amount"] for t in manquees), 2),
+                # Même formule que ml/metrics.py, sur les paiements étiquetés :
+                # fraudes manquées + 5 $ par faux positif + 3 $ par alerte
+                "cout_total": round(sum(t["amount"] for t in manquees) + 5.0 * nb_f
+                                    + 3.0 * sum(1 for t in connues if t["decision"] != "accepter"), 2),
+                "calcule_le": calcule_le})
+        return {"jours": jours, "categories": categories, "performance": performance}
+
     def chercher_clients(self, q: str, cursor: str | None = None) -> dict:
         self._exiger("testeur")
         q = (q or "").strip().lower()

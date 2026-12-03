@@ -22,6 +22,7 @@ class Config:
     app_url: str
     api_url: str
     demo: bool
+    superset_url: str = ""  # tableau de bord Superset (M4-11), vide = pas de lien
     secours: bool = False  # version de secours en ligne (M4-16) : démo, pages 1 à 4
     inactivite_max_s: int = 15 * 60  # règle du site : déconnexion après 15 min sans action
 
@@ -47,4 +48,5 @@ def charger(lire: Callable[[str], str | None] = os.getenv) -> Config:
         # La version de secours tourne toujours en mode démo : pas d'API ni de Keycloak en ligne.
         demo=_oui(getenv("FRAUDGUARD_DEMO")) or _oui(getenv("FRAUDGUARD_SECOURS")),
         secours=_oui(getenv("FRAUDGUARD_SECOURS")),
+        superset_url=(getenv("SUPERSET_URL") or "").rstrip("/"),
     )
