@@ -122,3 +122,32 @@ def test_import_demo_refuse_un_fichier_invalide():
     with pytest.raises(ApiError) as e:
         DemoApi("testeur").importer("t.csv", b"pas,un,fichier,sparkov\n1,2,3,4\n")
     assert e.value.status == 422
+
+
+def test_masquage_demo_ferme_par_defaut():
+    """Comme l'API (M2-09) : un rôle sans droit ne reçoit aucune donnée client, jamais une version complète."""
+    for role in ("admin", "inconnu"):
+        api = DemoApi("superviseur")
+        api.role = role
+        with pytest.raises(ApiError) as e:
+            api._identite(api._client(101))
+        assert e.value.status == 403
+
+
+@pytest.mark.parametrize("role", ["testeur", "analyste", "superviseur"])
+def test_masquage_demo_identique_a_l_api(role):
+    """Même client, même rôle : la démo affiche exactement ce que renverrait api/masquage.py."""
+    masquage = pytest.importorskip("api.masquage")
+    demo = DemoApi(role)
+    for client_id, c in list(demo._clients.items())[:5]:
+        attendu = masquage.identite({**c, "tranche_age": demo._tranche_age(c)}, role)
+        assert demo.fiche_client(client_id, motif="a-1")["identite"] == attendu
+
+
+def test_champ_identite_masque_ou_absent():
+    from app.ui import champ_identite
+
+    assert champ_identite("Architecte", "metier", "superviseur") == "Architecte"
+    assert champ_identite(None, "metier", "analyste") == "masqué"
+    assert champ_identite(None, "metier", "superviseur") == "non renseigné"
+    assert champ_identite(None, "adresse", "testeur") == "masqué"

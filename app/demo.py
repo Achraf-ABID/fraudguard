@@ -70,9 +70,10 @@ class DemoApi:
         r = self._rnd
         for client_id in range(101, 121):
             naissance = datetime(r.randint(1950, 2004), r.randint(1, 12), r.randint(1, 28), tzinfo=UTC)
+            ville = r.choice(VILLES)
             self._clients[client_id] = {
                 "client_id": client_id, "prenom": r.choice(PRENOMS), "nom": r.choice(NOMS),
-                "adresse": f"{r.randint(1, 120)} rue des Lilas", "ville": r.choice(VILLES),
+                "adresse": f"{r.randint(1, 120)} rue des Lilas, {ville}", "ville": ville,  # adresse complète, comme M1
                 "date_naissance": naissance.date().isoformat(), "metier": r.choice(METIERS),
             }
             for _ in range(r.choice([1, 1, 2])):
@@ -194,10 +195,26 @@ class DemoApi:
             raise ApiError(404, "carte_inconnue", "Carte introuvable.")
         return carte
 
+    def _role_donnees_client(self) -> str:
+        """Fermé par défaut, comme api/masquage.py : seul un rôle connu voit des données client."""
+        if self.role not in ROLE_LEVELS:
+            raise ApiError(403, "acces_interdit", "Ce rôle n'a accès à aucune donnée client.")
+        return self.role
+
     def _nom_affiche(self, c: dict) -> str:
-        if self.role == "superviseur":
+        if self._role_donnees_client() == "superviseur":
             return f"{c['prenom']} {c['nom']}"
         return f"{c['prenom'][0]}. {c['nom'][0]}***"
+
+    def _identite(self, c: dict) -> dict:
+        """Bloc « identite » selon docs/api.md § 1.5 (même tableau que api/masquage.py)."""
+        role = self._role_donnees_client()
+        if role == "superviseur":
+            return {"nom": c["nom"], "prenom": c["prenom"], "adresse": c["adresse"],
+                    "date_naissance": c["date_naissance"], "metier": c["metier"]}
+        analyste = role == "analyste"
+        return {"nom": self._nom_affiche(c), "prenom": None, "adresse": c["ville"] if analyste else None,
+                "date_naissance": f"{self._age(c)} ans" if analyste else self._tranche_age(c), "metier": None}
 
     def _tranche_age(self, c: dict) -> str:
         age = self._age(c)
@@ -265,14 +282,7 @@ class DemoApi:
         self._verifier_motif(motif)
         c = self._client(client_id)
         self._tracer("lecture_fiche", "client", c["client_id"], motif)
-        role = self.role
-        identite = {
-            "nom": self._nom_affiche(c) if role != "superviseur" else c["nom"],
-            "prenom": c["prenom"] if role == "superviseur" else None,
-            "adresse": {"testeur": None, "analyste": c["ville"]}.get(role, f"{c['adresse']}, {c['ville']}"),
-            "date_naissance": {"testeur": self._tranche_age(c), "analyste": f"{self._age(c)} ans"}.get(role, c["date_naissance"]),
-            "metier": c["metier"] if role == "superviseur" else None,
-        }
+        identite = self._identite(c)
         cartes = [{"card_id": k["card_id"], "numero": f"**** {k['derniers_4']}", "statut": k["statut"]}
                   for k in self._cartes.values() if k["client_id"] == c["client_id"]]
         return {"client_id": c["client_id"], "identite": identite, "ville": c["ville"],
