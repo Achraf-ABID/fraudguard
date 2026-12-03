@@ -24,7 +24,7 @@ with formulaire, st.container(key="carte_formulaire"), st.form("paiement", borde
     design.titre_carte("credit-card", "Le paiement")
     c1, c2 = st.columns(2)
     montant = c1.number_input("Montant ($)", min_value=0.01, value=42.50, step=10.0)
-    quand = c2.time_input("Heure", value=datetime.now().astimezone().time().replace(second=0, microsecond=0))
+    quand = c2.time_input("Heure", value=datetime.now(ui.PARIS).time().replace(second=0, microsecond=0))
     categorie = st.selectbox("Commerce", list(ui.CATEGORIES), format_func=ui.categorie,
                              index=list(ui.CATEGORIES).index("grocery_pos"))
     commercant = st.text_input("Commerçant", value="Rippin, Kub and Mann")
@@ -41,7 +41,7 @@ with resultat:
         st.stop()
 
     if envoyer:
-        maintenant = datetime.now().astimezone()
+        maintenant = datetime.now(ui.PARIS)
         transaction = {
             "transaction_id": uuid.uuid4().hex, "card_id": card_id.strip(),
             "event_time": int(maintenant.replace(hour=quand.hour, minute=quand.minute, second=0,

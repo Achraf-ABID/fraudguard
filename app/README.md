@@ -78,6 +78,10 @@ Pour mettre à jour : sur le fork GitHub, « Sync fork », puis l'application se
 
 ## Les pages
 
+La page **Indicateurs** (M4-11) est décrite dans [`dashboards/README.md`](../dashboards/README.md) : en démo elle calcule les
+indicateurs sur les données fictives, avec la vraie plateforme elle ouvre le tableau de bord Superset.
+
+
 | Page | Rôle minimum | Endpoints |
 |---|---|---|
 | Accueil | tous (admin compris) | `GET /stats/today` |

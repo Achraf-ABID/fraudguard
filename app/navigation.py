@@ -14,6 +14,7 @@ PAGES = {
         ("alertes", "Alertes", "bell-ring", "testeur"),
         ("clients", "Clients", "users", "testeur"),
         ("reseau", "Réseau", "chart-network", "testeur"),
+        ("indicateurs", "Indicateurs", "chart-histogram", "tous"),
     ],
     "Tester le modèle": [
         ("tester", "Tester un paiement", "flask", "testeur"),

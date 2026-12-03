@@ -21,7 +21,7 @@ def test_toutes_les_pages_existent():
 
 
 def test_menu_selon_le_role():
-    assert menu({"admin"}) == {"accueil"}
+    assert menu({"admin"}) == {"accueil", "indicateurs"}  # agrégats seulement
     assert "reglages" not in menu({"analyste"})
     assert {"reglages", "audit", "rgpd"} <= menu({"superviseur"})
 
@@ -43,3 +43,12 @@ def test_sans_secours_par_defaut(monkeypatch):
     monkeypatch.delenv("FRAUDGUARD_DEMO", raising=False)
     cfg = config.charger()
     assert not cfg.secours and not cfg.demo
+
+
+def test_reglages_lus_depuis_une_autre_source():
+    """Streamlit Cloud : les réglages peuvent venir des secrets, pas seulement de l'environnement."""
+    secrets = {"FRAUDGUARD_SECOURS": "1", "API_URL": "http://api:9000/"}
+    cfg = config.charger(secrets.get)
+    assert cfg.secours and cfg.demo
+    assert cfg.api_url == "http://api:9000"
+    assert cfg.realm == "fraudguard"  # valeur par défaut si absent

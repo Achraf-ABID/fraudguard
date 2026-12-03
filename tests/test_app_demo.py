@@ -151,3 +151,28 @@ def test_champ_identite_masque_ou_absent():
     assert champ_identite(None, "metier", "analyste") == "masqué"
     assert champ_identite(None, "metier", "superviseur") == "non renseigné"
     assert champ_identite(None, "adresse", "testeur") == "masqué"
+
+
+def test_indicateurs_demo_memes_colonnes_que_l_entrepot():
+    """Les indicateurs de la démo ont exactement les colonnes des tables de M3-10 (docs/datalake.md)."""
+    from batch.gold import COLONNES
+
+    r = DemoApi("analyste").indicateurs()
+    for cle, table in (("jours", "indicateurs_jour"), ("categories", "indicateurs_categorie_jour"),
+                       ("performance", "performance_modele_jour")):
+        assert r[cle], cle
+        assert all(set(ligne) == set(COLONNES[table]) for ligne in r[cle]), table
+
+
+def test_indicateurs_demo_coherents():
+    r = DemoApi("analyste").indicateurs()
+    for j in r["jours"]:
+        assert j["decisions_accepter"] + j["decisions_3ds"] + j["decisions_refuser"] == j["transactions"]
+        assert 0 <= j["taux_3ds"] <= 1 and 0 <= j["taux_refus"] <= 1
+    for p in r["performance"]:
+        assert p["fraudes_bloquees"] + p["fraudes_manquees"] + p["fausses_alertes"] <= p["etiquetees"]
+        assert p["precision"] is None or 0 <= p["precision"] <= 1
+
+
+def test_indicateurs_ouverts_a_l_admin():
+    assert DemoApi("admin").indicateurs()["jours"]

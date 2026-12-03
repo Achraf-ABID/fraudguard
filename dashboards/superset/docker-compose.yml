@@ -1,0 +1,33 @@
+#  Superset pour FraudGuard (M4-11), à lancer AVEC les services de deploy/compose :
+#
+#    docker compose -f deploy/compose/docker-compose.yml -f dashboards/superset/docker-compose.yml up -d superset
+#
+#  Les chemins sont relatifs à deploy/compose/ (le premier fichier donne le dossier du projet).
+#  Superset lit l'entrepôt de M3-10 (schéma entrepot de PostgreSQL) avec le rôle superset_lecture.
+
+services:
+  superset:
+    image: apache/superset:4.1.2
+    container_name: fg-superset
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8088:8088"
+    env_file:
+      - ../../.env
+    environment:
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+    volumes:
+      - ../../dashboards/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - ../../dashboards/superset/demarrer.sh:/app/demarrer.sh:ro
+      - supersetdata:/app/superset_home
+    command: ["bash", "/app/demarrer.sh"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  supersetdata:

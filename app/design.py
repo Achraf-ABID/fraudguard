@@ -33,7 +33,7 @@ TEINTE_RISQUE = {"faible": "menthe", "moyen": "peche", "eleve": "rose"}
 
 # Codes des glyphes Uicons « regular rounded » utilisés dans le menu (pseudo-éléments CSS)
 GLYPHES = {
-    "house-chimney": "\\f7d5", "bell-ring": "\\f235", "users": "\\fea6", "chart-network": "\\f3a9",
+    "house-chimney": "\\f7d5", "chart-histogram": "\\f3a2", "bell-ring": "\\f235", "users": "\\fea6", "chart-network": "\\f3a9",
     "flask": "\\f69b", "clapperboard-play": "\\f430", "cloud-upload-alt": "\\f477",
     "settings-sliders": "\\fbd1", "document-signed": "\\f579", "user-lock": "\\fe89", "sign-out-alt": "\\fc0c",
 }
