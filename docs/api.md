@@ -41,12 +41,21 @@ Une donnée non autorisée **ne quitte pas le serveur** : le champ est masqué o
 |---|---|---|---|---|
 | `nom`, `prenom` | `J. D***` | `J. D***` | complet | 403 |
 | `adresse` | `null` | ville seulement | complète | 403 |
-| `date_naissance` | tranche d'âge (`30-39`) | âge (`34`) | complète | 403 |
+| `date_naissance` | tranche d'âge (`30-39`) | âge (`34 ans`) | complète | 403 |
 | `metier` | `null` | `null` | visible | 403 |
 | numéro de carte | `**** 1234` | `**** 1234` | `**** 1234` | 403 |
 | transactions, alertes | visibles | visibles | visibles | 403 |
 
 Le `card_id` (HMAC) n'est **jamais** le numéro de carte : il peut apparaître dans les réponses.
+
+Règles d'application (M2-09, `api/masquage.py`) :
+- **Fermé par défaut** : un rôle absent du tableau (admin, rôle inconnu) reçoit `403`, jamais une version « par défaut ».
+- **Une seule source** : le tableau `TABLEAU` de `api/masquage.py` ; les tests vérifient chaque case du tableau ci-dessus.
+- `ville` et `tranche_age` sont visibles par tous les rôles (au niveau de la fiche et des listes) : ce sont les seules
+  informations de localisation et d'âge du testeur.
+- Une donnée illisible (nom vide, date invalide) devient `null` : jamais une erreur 500 qui pourrait la recopier.
+- Les réponses de `/clients…`, `/cards…` et `/upload` portent `Cache-Control: no-store` (pas de copie dans un cache).
+- Les messages d'erreur et le journal de l'API ne recopient jamais une valeur reçue ni une donnée client.
 
 ### 1.6 Journal d'audit
 Ces appels créent une ligne dans `audit_log` (utilisateur, rôle, action, objet, identifiant, motif, date, IP) :
@@ -78,6 +87,7 @@ Toutes les erreurs ont la même forme :
 | 413 | fichier trop gros |
 | 422 | corps JSON non conforme (validation FastAPI) |
 | 429 | limite de débit dépassée (en-tête `Retry-After`) |
+| 500 | erreur inattendue (`erreur_interne`) : ni trace ni valeur reçue dans la réponse |
 | 503 | modèle ou dépendance indisponible (Redis, PostgreSQL, MLflow) |
 
 ### 1.8 Pagination
@@ -294,6 +304,7 @@ Une alerte peut être envoyée en `POST` vers une URL configurée par banque, av
 | Motif obligatoire aussi pour le superviseur ? | équipe | à discuter |
 | Déblocage d'une carte | équipe | hors POC pour l'instant |
 | Colonnes `objet`, `objet_id`, `ip` de `audit_log` (l'API les remplira dès qu'elles existent) | M1 | à ajouter |
+| Recherche par nom pour le testeur : taper un nom complet et voir « J. B*** » confirme qu'une personne est cliente. Pistes : recherche par nom réservée à l'analyste+, ou tracée dans l'audit (`recherche_client`) | équipe (M2, M4) | à discuter |
 
 ## 6. Où l'API lit ses données (M2-08)
 | Donnée | Stockage | Écrit par |
