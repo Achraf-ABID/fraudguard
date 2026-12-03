@@ -20,20 +20,21 @@ l'envoi dans Kafka est dans `simulator.py`.
 
 - Les services lancés : `docker compose -f deploy/compose/docker-compose.yml up -d`
 - `CARD_SALT` renseigné dans `.env` (copié depuis `.env.example`)
-- Le fichier Sparkov dans `data/` (jamais dans Git) : `data/fraudTrain.csv`
+- Le fichier Sparkov dans `data/` (jamais dans Git). Pour la démo, on rejoue **`data/fraudTest.csv`** :
+  c'est la période « rejeu » de `docs/donnees.md` (les profils des cartes sont appris sur `fraudTrain.csv`)
 - Les bibliothèques : `pip install -r ingestion/requirements.txt`
 
 ## Utilisation (depuis la racine du dépôt)
 
 ```bash
 # 1. Vérifier sans Kafka : affiche les 5 premiers messages
-python -m ingestion.simulator data/fraudTrain.csv --dry-run --limit 5
+python -m ingestion.simulator data/fraudTest.csv --dry-run --limit 5
 
 # 2. Démo : 10 paiements par seconde, 1 000 paiements
-python -m ingestion.simulator data/fraudTrain.csv --rate 10 --limit 1000
+python -m ingestion.simulator data/fraudTest.csv --rate 10 --limit 1000
 
 # 3. Rejeu rapide (tests) : au plus vite
-python -m ingestion.simulator data/fraudTrain.csv --rate 0 --limit 100000
+python -m ingestion.simulator data/fraudTest.csv --rate 0 --limit 100000
 ```
 
 | Option | Rôle | Défaut |
@@ -82,3 +83,20 @@ numéro de carte (12 à 19 chiffres), montant positif, latitudes et longitudes p
 donne un avertissement, pas une erreur. La vérification s'arrête après 20 erreurs.
 
 En ligne de commande : `python -m ingestion.validation mon_fichier.csv`
+
+## Blocage de carte en temps réel : Debezium (M1-07)
+
+Quand une carte est bloquée (ou débloquée, créée, effacée) dans la base clients, le changement arrive
+**dans Redis en quelques secondes**, et `/score` refuse aussitôt ses paiements :
+
+```
+PostgreSQL (table cartes) -> Debezium -> Kafka « oltp.banque.cartes » -> cartes_redis.py -> Redis {banque}:carte:{card_id}
+```
+
+- `debezium.py` : configuration du connecteur (seules `card_id`, `tenant_id`, `statut`, `modifie_le` partent dans
+  Kafka) et enregistrement auprès de Debezium.
+- `cartes_redis.py` : recopie `statut` et `modifie_le` dans la fiche de carte (`docs/redis_keys.md`, clé 1) ;
+  une carte effacée (RGPD) disparaît de Redis.
+
+Mode d'emploi et test de bout en bout : [`deploy/debezium/README.md`](../deploy/debezium/README.md).
+
