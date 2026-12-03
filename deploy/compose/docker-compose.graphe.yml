@@ -1,0 +1,26 @@
+#  FraudGuard - Neo4j, le graphe client – carte – marchand (M3-09)
+#  S'ajoute à docker-compose.yml. Commande (depuis la racine du dépôt) :
+#    docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.graphe.yml up -d neo4j
+#  Navigateur Neo4j : http://localhost:7474 (identifiants : NEO4J_AUTH du .env)
+
+services:
+
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: fg-neo4j
+    ports:
+      - "7474:7474"   # navigateur web
+      - "7687:7687"   # protocole bolt (batch/graphe.py, API)
+    # Lit NEO4J_AUTH (neo4j/mot-de-passe) dans le .env à la racine du dépôt
+    env_file:
+      - ../../.env
+    environment:
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512M
+      # Le .env contient d'autres variables : Neo4j ne doit pas refuser de démarrer pour un réglage inconnu
+      NEO4J_server_config_strict__validation_enabled: "false"
+    volumes:
+      - neo4jdata:/data
+
+volumes:
+  neo4jdata:
