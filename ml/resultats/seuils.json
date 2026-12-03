@@ -1,0 +1,136 @@
+{
+  "version": "lightgbm-fraudguard@2",
+  "couts": {
+    "gene_3ds": 5.0,
+    "alerte": 3.0,
+    "efficacite_3ds": 0.9,
+    "refus_legitime": 25.0
+  },
+  "choix": {
+    "seuil_3ds": 0.004,
+    "seuil_refus": 0.13,
+    "jamais_de_refus": false,
+    "cout": 21463.97
+  },
+  "utiliser_anomalie": false,
+  "validation": {
+    "actuel": {
+      "seuil_3ds": 0.5,
+      "seuil_refus": 0.85,
+      "accepter": 369661,
+      "3ds": 152,
+      "refuser": 2012,
+      "fraudes_acceptees": 167,
+      "fraudes_en_3ds": 123,
+      "fraudes_refusees": 1996,
+      "legitimes_en_3ds": 29,
+      "legitimes_refuses": 16,
+      "montant_fraude_accepte": 48550.95,
+      "cout": 60670.08
+    },
+    "recommande": {
+      "seuil_3ds": 0.004,
+      "seuil_refus": 0.13,
+      "accepter": 368715,
+      "3ds": 817,
+      "refuser": 2293,
+      "fraudes_acceptees": 30,
+      "fraudes_en_3ds": 73,
+      "fraudes_refusees": 2183,
+      "legitimes_en_3ds": 744,
+      "legitimes_refuses": 110,
+      "montant_fraude_accepte": 3744.68,
+      "cout": 21463.97
+    }
+  },
+  "rejeu": {
+    "actuel": {
+      "seuil_3ds": 0.5,
+      "seuil_refus": 0.85,
+      "accepter": 553780,
+      "3ds": 173,
+      "refuser": 1766,
+      "fraudes_acceptees": 257,
+      "fraudes_en_3ds": 139,
+      "fraudes_refusees": 1749,
+      "legitimes_en_3ds": 34,
+      "legitimes_refuses": 17,
+      "montant_fraude_accepte": 71196.77,
+      "cout": 83564.31
+    },
+    "recommande": {
+      "seuil_3ds": 0.004,
+      "seuil_refus": 0.13,
+      "accepter": 552603,
+      "3ds": 994,
+      "refuser": 2122,
+      "fraudes_acceptees": 61,
+      "fraudes_en_3ds": 110,
+      "fraudes_refusees": 1974,
+      "legitimes_en_3ds": 884,
+      "legitimes_refuses": 148,
+      "montant_fraude_accepte": 11156.3,
+      "cout": 31744.82
+    }
+  },
+  "sensibilite": [
+    {
+      "efficacite_3ds": 0.7,
+      "cout_refus_legitime": 10.0,
+      "seuil_3ds": 0.01,
+      "seuil_refus": 0.02
+    },
+    {
+      "efficacite_3ds": 0.7,
+      "cout_refus_legitime": 25.0,
+      "seuil_3ds": 0.01,
+      "seuil_refus": 0.08
+    },
+    {
+      "efficacite_3ds": 0.7,
+      "cout_refus_legitime": 50.0,
+      "seuil_3ds": 0.01,
+      "seuil_refus": 0.08
+    },
+    {
+      "efficacite_3ds": 0.9,
+      "cout_refus_legitime": 10.0,
+      "seuil_3ds": 0.004,
+      "seuil_refus": 0.08
+    },
+    {
+      "efficacite_3ds": 0.9,
+      "cout_refus_legitime": 25.0,
+      "seuil_3ds": 0.004,
+      "seuil_refus": 0.13
+    },
+    {
+      "efficacite_3ds": 0.9,
+      "cout_refus_legitime": 50.0,
+      "seuil_3ds": 0.004,
+      "seuil_refus": 0.31
+    },
+    {
+      "efficacite_3ds": 0.99,
+      "cout_refus_legitime": 10.0,
+      "seuil_3ds": 0.004,
+      "seuil_refus": 0.41
+    },
+    {
+      "efficacite_3ds": 0.99,
+      "cout_refus_legitime": 25.0,
+      "seuil_3ds": 0.004,
+      "seuil_refus": 0.67
+    },
+    {
+      "efficacite_3ds": 0.99,
+      "cout_refus_legitime": 50.0,
+      "seuil_3ds": 0.004,
+      "seuil_refus": 0.88
+    }
+  ],
+  "h4": {
+    "reduction_validation": 0.6462,
+    "reduction_rejeu": 0.6201
+  }
+}
