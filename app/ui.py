@@ -78,6 +78,8 @@ ACTIONS_AUDIT = {
     "recherche_client": "Recherche de client",
     "lecture_fiche": "Lecture de fiche",
     "lecture_carte": "Lecture de carte",
+    "lecture_reseau": "Lecture du réseau",
+    "lecture_audit": "Lecture de l'audit",
     "import_fichier": "Import de fichier",
     "blocage_carte": "Blocage de carte",
     "traitement_alerte": "Traitement d'alerte",

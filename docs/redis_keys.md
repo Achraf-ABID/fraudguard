@@ -48,6 +48,7 @@ Si Redis est perdu, tout se reconstruit (§ 6).
 | 2 | `{tenant}:carte:{card_id}:tx` | sorted set | un membre par paiement des 30 derniers jours (§ 3.1) | API, après chaque décision | `/score`, `/cards/{id}/profile` | `EXPIRE` 31 jours, renouvelé à chaque paiement |
 | 3 | `{tenant}:taux:commercant` | hash | `commercant → taux_fraude_commercant` (texte, ex. `0.0071`) | export du batch Gold (M3), chaque nuit | `/score` | aucune (remplacée en bloc) |
 | 4 | `{tenant}:taux:categorie` | hash | `categorie → taux_fraude_categorie` | export du batch Gold (M3), chaque nuit | `/score` | aucune (remplacée en bloc) |
+| 5 | `{tenant}:config:seuils` | hash | `seuil_3ds`, `seuil_refus`, `maj_le`, `maj_par` | `PUT /config/thresholds` (M2-12) | `/score`, consommateur, `/upload` | aucune |
 
 Pas de compteurs figés : `nb_tx_1h`, `nb_tx_24h`, `montant_moyen_30j` et les autres features se **calculent** à partir
 de la clé 2. C'est la seule façon d'avoir des fenêtres glissantes exactes, égales au calcul hors ligne (**H8**).
@@ -112,7 +113,7 @@ enregistrer(tenant, card_id, tx)                             # clé 2, § 3.1
 ```
 
 Il y a **2 allers-retours Redis par paiement**, grâce aux pipelines :
-- une lecture des clés 1 à 4 ;
+- une lecture des clés 1 à 5 ;
 - une écriture de la clé 2.
 
 Une carte bloquée est refusée sans appel au modèle, mais son paiement est quand même ajouté à l'historique, car c'est une

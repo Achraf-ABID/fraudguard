@@ -76,8 +76,11 @@ def features_en_ligne(tx: Transaction, ctx: dict) -> dict:
 
 
 def decider(tx: Transaction, tenant_id: str, cartes: EtatCartes, modele, seuils: dict) -> dict:
+    """`seuils` : valeurs par défaut ; celles réglées par la banque (PUT /config/thresholds) priment."""
     debut = time.perf_counter()
     ctx = cartes.contexte(tenant_id, tx)
+    if ctx.get("seuils"):
+        seuils = {k: ctx["seuils"][k] for k in ("seuil_3ds", "seuil_refus")}
     fiche, historique = ctx["fiche"], ctx["historique"]
     valeurs = features_en_ligne(tx, ctx)
     resume = contexte_carte(fiche, valeurs) if (fiche or historique) else None

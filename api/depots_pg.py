@@ -67,6 +67,38 @@ class Postgres:
                             "WHERE tenant_id = %(t)s AND card_id = %(c)s", {"t": tenant_id, "c": card_id})
         return lignes[0] if lignes else None
 
+    def clients_par_ids(self, tenant_id: str, client_ids) -> dict[int, dict]:
+        ids = sorted({int(i) for i in client_ids})
+        if not ids:
+            return {}
+        lignes = self._lire(f"SELECT {_COLONNES_CLIENT} FROM clients c "
+                            "WHERE c.tenant_id = %(t)s AND c.client_id = ANY(%(ids)s)", {"t": tenant_id, "ids": ids})
+        return {r["client_id"]: r for r in lignes}
+
+    def cartes_par_clients(self, tenant_id: str, client_ids) -> dict[int, list[str]]:
+        ids = sorted({int(i) for i in client_ids})
+        resultat: dict[int, list[str]] = {}
+        if ids:
+            for r in self._lire("SELECT client_id, card_id FROM cartes WHERE tenant_id = %(t)s "
+                                "AND client_id = ANY(%(ids)s) ORDER BY card_id", {"t": tenant_id, "ids": ids}):
+                resultat.setdefault(r["client_id"], []).append(r["card_id"])
+        return resultat
+
+    def bloquer(self, tenant_id: str, card_id: str):
+        """Blocage atomique : un seul appel concurrent passe de « active » à « bloquee »."""
+        from api.depots import DEJA_FAIT, FAIT
+
+        with self.pool.connection() as conn:
+            ligne = conn.execute(
+                "UPDATE cartes SET statut = 'bloquee', modifie_le = now() "
+                "WHERE tenant_id = %s AND card_id = %s AND statut = 'active' "
+                "RETURNING card_id, client_id, tenant_id, derniers_4, statut, modifie_le",
+                (tenant_id, card_id)).fetchone()
+        if ligne:
+            return FAIT, ligne
+        carte = self.carte(tenant_id, card_id)
+        return (DEJA_FAIT, carte) if carte else None
+
     # JournalAudit
     def tracer(self, tenant_id, utilisateur, role, action, client_id=None, motif=None, objet=None,
                objet_id=None, ip=None) -> None:
@@ -76,3 +108,22 @@ class Postgres:
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::inet)",
                 (tenant_id, utilisateur, role, action, objet, objet_id, client_id, motif, ip),
             )
+
+    def lister(self, tenant_id, utilisateur=None, action=None, client_id=None, depuis=None, jusqua=None) -> list[dict]:
+        conditions, params = ["tenant_id = %(t)s"], {"t": tenant_id}
+        for colonne, valeur in (("utilisateur", utilisateur), ("action", action), ("client_id", client_id)):
+            if valeur is not None:
+                conditions.append(f"{colonne} = %({colonne})s")
+                params[colonne] = valeur
+        if depuis:
+            conditions.append("fait_le >= %(depuis)s::date")
+            params["depuis"] = depuis
+        if jusqua:
+            conditions.append("fait_le < %(jusqua)s::date + 1")
+            params["jusqua"] = jusqua
+        with self.pool.connection() as conn:
+            return conn.execute(
+                "SELECT audit_id, utilisateur, role, action, objet, objet_id, client_id, motif, host(ip) AS ip, "
+                "to_char(fait_le AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS fait_le "
+                f"FROM audit_log WHERE {' AND '.join(conditions)} ORDER BY audit_id DESC LIMIT 5000",
+                params).fetchall()

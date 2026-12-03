@@ -11,6 +11,7 @@ from api import audit, auth
 from api.cartes import EtatCartesMemoire
 from api.decision import seuils_par_defaut
 from api.depots import AlertesMemoire, AuditMemoire, ClientsMemoire, DecisionsMemoire
+from api.graphe import GrapheMemoire
 from api.main import app
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -44,6 +45,7 @@ def donnees(monkeypatch):
     app.state.clients, app.state.audit = clients, AuditMemoire()
     app.state.decisions, app.state.alertes = DecisionsMemoire(), AlertesMemoire()
     app.state.cartes, app.state.seuils = EtatCartesMemoire(), seuils_par_defaut()
+    app.state.graphe = GrapheMemoire()
 
 
 def lignes():
@@ -77,21 +79,40 @@ def test_import_de_fichier_trace():
         ("import_fichier", "fichier", "mars.csv", "testeur")]
 
 
-def test_toute_route_de_donnees_client_est_tracee():
-    """Liste lue dans OpenAPI : une route ajoutée plus tard sans audit fait échouer ce test."""
-    for chemin, operations in app.openapi()["paths"].items():
-        if not chemin.startswith(("/clients", "/cards", "/upload")):
-            continue
-        for methode in operations:
-            avant = len(lignes())
-            url = chemin.format(client_id=102, card_id="carte-a")
-            if methode == "post":
-                r = client.post(url, files={"fichier": ("f.csv", CSV.encode(), "text/csv")},
-                                headers={"Authorization": f"Bearer {jeton('analyste')}"})
-            else:
-                r = appel(methode.upper(), url, params={"q": "lyon", "motif": "ALERTE-1"})
-            assert r.status_code == 200, (chemin, r.text)
-            assert len(lignes()) == avant + 1, f"{methode.upper()} {chemin} ne crée pas de ligne d'audit"
+# Chaque route qui touche aux données client ou agit sur elles, et comment l'appeler
+APPELS = {
+    ("GET", "/clients"): {"params": {"q": "lyon"}},
+    ("GET", "/clients/{client_id}"): {"params": {"motif": "ALERTE-1"}},
+    ("GET", "/clients/{client_id}/transactions"): {"params": {"motif": "ALERTE-1"}},
+    ("GET", "/cards/{card_id}/profile"): {},
+    ("POST", "/cards/{card_id}/block"): {"json": {"motif": "ALERTE-1"}},
+    ("POST", "/upload"): {"files": {"fichier": ("f.csv", CSV.encode(), "text/csv")}},
+    ("PATCH", "/alerts/{alert_id}"): {"json": {"statut": "confirmee"}},
+    ("GET", "/graph/{noeud_id}"): {},
+    ("GET", "/audit"): {},
+    ("PUT", "/config/thresholds"): {"json": {"seuil_3ds": 0.4, "seuil_refus": 0.9}},
+}
+# Routes sans donnée client : volontairement non tracées (docs/api.md § 1.6)
+NON_TRACEES = {("POST", "/score"), ("GET", "/stats/today"), ("GET", "/health"), ("GET", "/alerts"),
+               ("GET", "/alerts/{alert_id}"), ("GET", "/config/thresholds")}
+
+
+def test_chaque_route_a_une_regle_d_audit():
+    """Une route ajoutée plus tard doit être classée ici : tracée ou volontairement non tracée."""
+    routes = {(m.upper(), c) for c, ops in app.openapi()["paths"].items() for m in ops}
+    assert routes == set(APPELS) | NON_TRACEES
+
+
+@pytest.mark.parametrize("methode,chemin", sorted(APPELS))
+def test_toute_route_de_donnees_client_est_tracee(methode, chemin):
+    app.state.alertes.alertes.append({"tenant_id": "banque-demo", "alert_id": "a-1", "transaction_id": "t1",
+                                      "card_id": "carte-a", "statut": "ouverte", "score": 0.9})
+    app.state.graphe.ajouter("banque-demo", 102, "carte-a", "M1")
+    url = chemin.format(client_id=102, card_id="carte-a", alert_id="a-1", noeud_id="102")
+    r = client.request(methode, url, headers={"Authorization": f"Bearer {jeton('superviseur')}"},
+                       **APPELS[(methode, chemin)])
+    assert r.status_code == 200, (chemin, r.text)
+    assert len(lignes()) == 1, f"{methode} {chemin} ne crée pas exactement une ligne d'audit"
 
 
 def test_indicateurs_du_jour_non_traces():

@@ -24,9 +24,11 @@ from api.auth import User, require_role
 from api.cartes import EtatCartesMemoire, EtatIndisponible
 from api.decision import decider, seuils_par_defaut
 from api.depots import AlertesMemoire, AuditMemoire, ClientsMemoire, DecisionsMemoire
+from api.graphe import GrapheMemoire
 from api.modele_service import charger_modele
 from api.regles import ModeleRegles
 from api.routes_clients import router as router_clients
+from api.routes_operations import router as router_operations
 from api.schemas import ScoreResponse, Transaction
 
 log = logging.getLogger("fraudguard.api")
@@ -42,6 +44,10 @@ def brancher_stockage(app: FastAPI) -> None:
         from api.redis_etat import EtatCartesRedis
 
         app.state.cartes = EtatCartesRedis.depuis_url()
+    if os.getenv("NEO4J_AUTH"):
+        from api.graphe import GrapheNeo4j
+
+        app.state.graphe = GrapheNeo4j.depuis_env()
     if os.getenv("MONGO_URL"):
         from api.depots_mongo import Mongo
 
@@ -70,6 +76,7 @@ app = FastAPI(
 )
 erreurs.installer(app)
 app.include_router(router_clients)
+app.include_router(router_operations)
 
 # Dépendances remplaçables (M2-05 : Redis, M2-07 : modèle MLflow), branchées au démarrage
 app.state.cartes = EtatCartesMemoire()
@@ -80,6 +87,7 @@ app.state.clients = ClientsMemoire()
 app.state.audit = AuditMemoire()
 app.state.decisions = DecisionsMemoire()
 app.state.alertes = AlertesMemoire()
+app.state.graphe = GrapheMemoire()
 
 Testeur = Annotated[User, Depends(require_role("testeur"))]
 

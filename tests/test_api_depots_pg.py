@@ -91,3 +91,32 @@ def test_audit(pg):
         {"utilisateur": "testeur", "role": "testeur", "action": "recherche_client", "objet": "recherche",
          "objet_id": None, "client_id": None, "motif": None, "ip": None},
     ]
+
+
+def test_lots_pour_le_reseau(pg):
+    fiches = pg.clients_par_ids("banque-demo", [1, 2, 3])
+    assert sorted(fiches) == [1, 2] and fiches[1]["prenom"] == "Jennifer"  # le 3 est d'une autre banque
+    assert pg.cartes_par_clients("banque-demo", [1, 2, 3]) == {1: ["c1"]}
+    assert pg.clients_par_ids("banque-demo", []) == {} and pg.cartes_par_clients("banque-demo", []) == {}
+
+
+def test_bloquer_une_seule_fois(pg):
+    from api.depots import DEJA_FAIT, FAIT
+
+    assert pg.bloquer("autre", "c1") is None  # carte d'une autre banque
+    etat, carte = pg.bloquer("banque-demo", "c1")
+    assert etat == FAIT and carte["statut"] == "bloquee"
+    assert pg.bloquer("banque-demo", "c1")[0] == DEJA_FAIT
+    assert pg.bloquer("banque-demo", "inconnue") is None
+
+
+def test_lister_l_audit(pg):
+    pg.tracer("autre", "x", "superviseur", "lecture_fiche", client_id=3)
+    lignes = pg.lister("banque-demo")
+    assert [ligne["action"] for ligne in lignes][:2] == ["recherche_client", "lecture_fiche"]  # récent d'abord
+    assert all(ligne["action"] != "lecture_fiche" or ligne["client_id"] == 1 for ligne in lignes)
+    assert lignes[0]["fait_le"].endswith("Z") and lignes[-1]["ip"] == "10.0.0.7"
+    assert [ligne["utilisateur"] for ligne in pg.lister("banque-demo", action="lecture_fiche")] == ["analyste"]
+    assert pg.lister("banque-demo", client_id=1)[0]["motif"] == "ALERTE-1"
+    assert pg.lister("banque-demo", depuis="2999-01-01") == []
+    assert len(pg.lister("banque-demo", jusqua="2999-01-01")) == 2

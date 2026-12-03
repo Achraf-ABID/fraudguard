@@ -9,6 +9,7 @@ pandas>=2.1  # features en ligne (ml/features.py, M5-02)
 redis>=5.0  # état des cartes (docs/redis_keys.md)
 lightgbm>=4.3  # modèle de M5 (M2-07)
 mlflow-skinny>=3.0  # chargement du modèle depuis le registre MLflow (client seul, sans serveur)
+neo4j>=5.20,<6  # GET /graph/{id} (graphe de M3-09)
 # tests
 httpx>=0.27
 mongomock>=4.1

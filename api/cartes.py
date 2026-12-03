@@ -91,6 +91,19 @@ class EtatCartes(Protocol):
     def definir(self, tenant_id: str, card_id: str, **fiche) -> None:
         """Crée ou complète la fiche (statut, tranche_age)."""
 
+    def seuils(self, tenant_id: str) -> dict | None:
+        """Seuils réglés par le superviseur de la banque (PUT /config/thresholds), ou None."""
+
+    def definir_seuils(self, tenant_id: str, seuils: dict) -> None: ...
+
+
+def lire_seuils(brut: dict | None) -> dict | None:
+    """Fiche de seuils stockée (textes) -> {seuil_3ds, seuil_refus, maj_le, maj_par}, ou None si incomplète."""
+    if not brut or "seuil_3ds" not in brut or "seuil_refus" not in brut:
+        return None
+    return {"seuil_3ds": float(brut["seuil_3ds"]), "seuil_refus": float(brut["seuil_refus"]),
+            "maj_le": brut.get("maj_le"), "maj_par": brut.get("maj_par")}
+
 
 # --- En mémoire -------------------------------------------------------------------------
 
@@ -102,6 +115,13 @@ class EtatCartesMemoire:
         self._fiches: dict[tuple[str, str], dict] = {}
         self._tx: dict[tuple[str, str], dict[str, int]] = {}  # membre -> event_time (ms)
         self._taux: dict[tuple[str, str], dict[str, float]] = {}
+        self._seuils: dict[str, dict] = {}
+
+    def seuils(self, tenant_id: str) -> dict | None:
+        return lire_seuils(self._seuils.get(tenant_id))
+
+    def definir_seuils(self, tenant_id: str, seuils: dict) -> None:
+        self._seuils[tenant_id] = {k: str(v) for k, v in seuils.items() if v is not None}
 
     def definir(self, tenant_id: str, card_id: str, **fiche) -> None:
         actuelle = self._fiches.setdefault((tenant_id, card_id), {"statut": "active"})
@@ -121,6 +141,7 @@ class EtatCartesMemoire:
             "historique": historique_avant(entrees, tx.event_time, tx.transaction_id),
             "taux_commercant": self._taux.get((tenant_id, "commercant"), {}).get(tx.merchant),
             "taux_categorie": self._taux.get((tenant_id, "categorie"), {}).get(tx.category),
+            "seuils": self.seuils(tenant_id),
         }
 
     def enregistrer(self, tenant_id: str, tx) -> None:

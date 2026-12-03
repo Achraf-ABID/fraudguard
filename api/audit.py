@@ -25,6 +25,8 @@ ACTIONS = {
     "recherche_client": "recherche",
     "lecture_fiche": "client",  # ou "transactions" pour l'historique (comme le mode démo du site)
     "lecture_carte": "carte",
+    "lecture_reseau": "reseau",
+    "lecture_audit": "audit",
     "import_fichier": "fichier",
     # endpoints à venir (M2-11, M2-12) : même fonction
     "blocage_carte": "carte",

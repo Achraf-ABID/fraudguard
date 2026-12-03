@@ -19,6 +19,7 @@ from api import auth, masquage
 from api.cartes import EtatCartesMemoire
 from api.decision import seuils_par_defaut
 from api.depots import AlertesMemoire, AuditMemoire, ClientsMemoire, DecisionsMemoire
+from api.graphe import GrapheMemoire
 from api.main import app
 from api.schemas import Transaction
 
@@ -63,6 +64,7 @@ def donnees(monkeypatch):
                                                   merch_long=0, distance_km=1, city_pop=1))
     app.state.clients, app.state.decisions, app.state.alertes = clients, decisions, alertes
     app.state.audit, app.state.cartes, app.state.seuils = AuditMemoire(), cartes, seuils_par_defaut()
+    app.state.graphe = GrapheMemoire()
 
 
 # --- 1. Le tableau, case par case, par HTTP ---------------------------------------------------
@@ -131,15 +133,22 @@ def test_tableau_de_la_doc_et_du_code_concordent():
 def test_aucune_route_ne_laisse_sortir_une_donnee_personnelle(role, caplog):
     caplog.set_level(logging.DEBUG)
     vus = []
+    app.state.alertes.alertes.append({"tenant_id": "banque-demo", "alert_id": "a-1", "transaction_id": "t1",
+                                      "card_id": "carte-a", "statut": "ouverte", "score": 0.9, "merchant": "M"})
+    app.state.graphe.ajouter("banque-demo", 102, "carte-a", "M")
     for _, chemin in routes(methode="GET"):
-        url = chemin.format(client_id=102, card_id="carte-a")
+        url = chemin.format(client_id=102, card_id="carte-a", alert_id="a-1", noeud_id="102")
         r = appel("GET", url, role, params={"q": "lyon", "motif": "ALERTE-1"})
+        if chemin in ("/audit", "/config/thresholds"):  # superviseur seulement
+            assert r.status_code == 403
+            continue
         assert r.status_code == 200, (url, r.status_code, r.text)
         corps = json.dumps(r.json(), ensure_ascii=False)
         for secret in SECRETS:
             assert secret not in corps, f"{secret!r} sort de {url} pour {role}"
         vus.append(url)
-    assert {"/clients", "/clients/102", "/clients/102/transactions", "/cards/carte-a/profile"} <= set(vus)
+    assert {"/clients", "/clients/102", "/clients/102/transactions", "/cards/carte-a/profile", "/alerts",
+            "/alerts/a-1", "/graph/102"} <= set(vus)
     for secret in SECRETS:
         assert secret not in caplog.text
 
