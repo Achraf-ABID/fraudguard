@@ -164,17 +164,25 @@ def main(argv=None) -> int:
         return 1
     with conn:
         conn.execute(sql_creation(args.schema))
-        mot_de_passe = os.getenv("SUPERSET_DB_PASSWORD", "")
-        if mot_de_passe:
-            preparer_role(conn, mot_de_passe, args.schema)
         for table in tables:
             df = charger(f"{racine}/gold/{table}", filesystem, args.jour)
             if df is None or df.empty:
                 print(f"{table} : rien dans Gold{' pour ce jour' if args.jour else ''}")
                 continue
             print(f"{table} : {charger_table(conn, table, df, args.schema)} lignes chargées dans {args.schema}.{table}")
+        # Le rôle de Superset en dernier : un souci de droits n'empêche jamais le chargement des chiffres
+        mot_de_passe = os.getenv("SUPERSET_DB_PASSWORD", "")
         if not mot_de_passe:
             print(f"(SUPERSET_DB_PASSWORD vide : rôle {ROLE_LECTURE} de Superset non créé)")
+        else:
+            try:
+                preparer_role(conn, mot_de_passe, args.schema)
+                print(f"Rôle {ROLE_LECTURE} prêt : lecture seule du schéma {args.schema}")
+            except psycopg.errors.InsufficientPrivilege:
+                utilisateur = conn.info.user
+                print(f"Attention : {utilisateur} n'a pas le droit de créer le rôle {ROLE_LECTURE}. Les chiffres sont "
+                      "chargés ; relancer avec un compte administrateur (ou le POSTGRES_USER de deploy/compose) "
+                      "pour créer le rôle de Superset.", file=sys.stderr)
     return 0
 
 
