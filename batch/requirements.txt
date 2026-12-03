@@ -1,1 +1,4 @@
 boto3>=1.34,<2
+boto3>=1.34,<2
+# export du graphe (batch/graphe.py, M3-09)
+neo4j>=5.20,<6
