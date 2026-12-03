@@ -50,6 +50,8 @@ services:
   postgres:
     image: postgres:16
     container_name: fg-postgres
+    # wal_level=logical : nécessaire à Debezium (M1-07) pour lire les changements de la base
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=4", "-c", "max_wal_senders=4"]
     ports:
       - "5432:5432"
     # Lit POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD dans le .env à la racine du dépôt

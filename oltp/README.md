@@ -8,8 +8,8 @@ Seule base du projet qui contient des **identités**. Elle ne parle qu'à l'API 
 |---|---|
 | `tenants` | les banques |
 | `clients` | les clients ; identité **chiffrée** (`*_chiffre`), ville et tranche d'âge en clair |
-| `cartes` | les cartes : `card_id` (même hachage que Kafka), 4 derniers chiffres, statut `active` / `bloquee` |
-| `audit_log` | qui a consulté quelle fiche, quand, avec quel motif |
+| `cartes` | les cartes : `card_id` (même hachage que Kafka), 4 derniers chiffres, statut `active` / `bloquee` ; liées à un client **de la même banque** (clé `(client_id, tenant_id)`) |
+| `audit_log` | qui a fait quoi, sur quel objet, quand, d'où (IP), avec quel motif ; **en ajout seul** (UPDATE, DELETE et TRUNCATE refusés) |
 | `rgpd_demandes` | demandes d'accès ou d'effacement et leur suivi |
 
 ## Chiffrement
@@ -30,6 +30,14 @@ tout ce qui est stocké ailleurs (S3, MongoDB, Neo4j) devient anonyme. L'audit e
 
 ## Lancement
 Au premier `docker compose up`, PostgreSQL exécute ce fichier automatiquement et crée les tables vides.
+PostgreSQL tourne avec `wal_level=logical` (dans `docker-compose.yml`) : Debezium (M1-07) peut lire les changements.
+
+**Base créée avant les corrections de décembre** (audit, clé de banque des cartes) : soit la recréer
+(`docker compose -f deploy/compose/docker-compose.yml down -v` puis `up -d`, puis recharger les clients),
+soit garder ses données et appliquer la migration, rejouable sans risque :
+```bash
+docker exec -i fg-postgres psql -U fraudguard -d fraudguard < oltp/migrations/001_corrections_audit_cartes.sql
+```
 
 ## Charger les clients fictifs (M1-05)
 
