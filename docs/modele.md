@@ -1,4 +1,4 @@
-# Modèle de détection — v0 (M5-03)
+# Modèle de détection — v1 (M5-03, M5-04)
 
 Responsable : M5 (Karim). Relecteur : M2 (Achraf, branchement dans l'API).
 Code : [`ml/train.py`](../ml/train.py) (entraînement), [`ml/modele.py`](../ml/modele.py) (utilisation par l'API).
@@ -15,7 +15,8 @@ Code : [`ml/train.py`](../ml/train.py) (entraînement), [`ml/modele.py`](../ml/m
 | Sortie | `score` ∈ [0, 1] (probabilité de fraude) et 3 raisons (contributions SHAP de LightGBM) |
 | Paramètres | `ml/train.py`, `PARAMS` ; graine fixe : deux entraînements donnent le même modèle |
 
-M5-04 ajoutera Isolation Forest (H3) et les graphiques SHAP ; le Sprint 2 optimisera les seuils par le coût (H4).
+v1 (M5-04) ajoute un **Isolation Forest** (§ 5) et les **explications SHAP** globales (§ 6). Le Sprint 2 optimisera
+les seuils par le coût (H4).
 
 ## 2. MLflow
 
@@ -55,5 +56,30 @@ Sans MLflow (test, démo hors ligne) : `ModeleFraudGuard.depuis_fichier("modele.
 
 ## 4. Résultats
 
-Chiffres du dernier entraînement : [`ml/resultats/modele_v0.md`](../ml/resultats/modele_v0.md) (généré par
-`python -m ml.train`), comparés à la baseline 5 règles **à taux d'alertes égal** (critère de H2).
+Chiffres du dernier entraînement : [`ml/resultats/modele_v1.md`](../ml/resultats/modele_v1.md) (généré par
+`python -m ml.train`), comparés à la baseline 5 règles **à taux d'alertes égal** (critère de H2). La v0 (LightGBM seul)
+reste dans [`ml/resultats/modele_v0.md`](../ml/resultats/modele_v0.md).
+
+## 5. Isolation Forest — détection d'anomalies (H3)
+
+- **Pourquoi** : LightGBM ne reconnaît que des fraudes qui ressemblent à celles du passé. Un Isolation Forest, appris
+  **sans étiquette, sur les seuls paiements légitimes** de `entrainement`, repère ce qui ne ressemble à rien de connu.
+- **Score d'anomalie** ∈ [0, 1] : part des paiements normaux d'apprentissage moins étranges que ce paiement
+  (0,99 = plus étrange que 99 % d'entre eux). Seuil d'alerte : **0,99** (« le 1 % le plus étrange »).
+- **H3** : part des fraudes manquées par LightGBM (score < 0,50) que l'Isolation Forest signale. Critère : ≥ 15 %.
+- **Dans l'API** : si une anomalie est détectée, le score est relevé à **0,50** (au moins un contrôle 3-D Secure) et la
+  raison « Comportement très inhabituel » passe en tête. Le détecteur n'est **activé** que si, sur la validation, il fait
+  baisser le coût total (fraudes manquées + 5 € par faux positif + 3 € par alerte) ; sinon il est enregistré mais inactif.
+- **MLflow** : le détecteur est un artefact du même run (`anomalie/detecteur.joblib`, `anomalie/config.json`) ;
+  `ModeleFraudGuard.charger()` le recharge avec le modèle.
+- Code : [`ml/anomalie.py`](../ml/anomalie.py).
+
+## 6. Explications SHAP
+
+Les valeurs SHAP disent de combien chaque feature pousse le score vers « fraude » ou vers « légitime ». Elles sont
+calculées par LightGBM lui-même (TreeSHAP exact) : pas de dépendance au paquet `shap`.
+
+- **Local** : les 3 raisons de chaque décision (`ModeleFraudGuard.evaluer`), affichées dans le site et les alertes.
+- **Global** : `ml/resultats/shap_importance.png` (ce qui pèse le plus) et `ml/resultats/shap_nuage.png` (sens de l'effet
+  selon la valeur), calculés sur la période `rejeu` (toutes les fraudes + 20 000 paiements légitimes). Aussi dans MLflow.
+- Code : [`ml/explication.py`](../ml/explication.py).
