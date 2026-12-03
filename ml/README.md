@@ -7,6 +7,7 @@
 | `baseline.py` | Baseline 5 règles, mesurée (`python -m ml.baseline` → `resultats/baseline.json`) | M5-01 |
 | `metrics.py` | Matrice de confusion, précision, rappel, montant intercepté, coût, PR-AUC (aussi pour `POST /upload`) | M5-01 / M5-07 |
 | `notebooks/01_eda.ipynb` | Notebook d'EDA, qui s'appuie sur `eda.py` | M5-01 |
+| `scenarios.py` | Les 5 scénarios de la démo (page Scénarios, M4-06) et leur vérification avec le modèle | M5-06 |
 | `train.py` | Entraîne LightGBM, compare à la baseline, enregistre dans MLflow (registre `fraudguard`, alias `champion`) | M5-03 |
 | `modele.py` | `ModeleFraudGuard` : le modèle tel que l'API l'appelle (`evaluer(tx, profil)` → score + 3 raisons SHAP) | M5-03 |
 | `anomalie.py` | Isolation Forest appris sur les paiements légitimes (H3) | M5-04 |
