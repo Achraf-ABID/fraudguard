@@ -54,7 +54,8 @@ class DepotClients(Protocol):
 
 class JournalAudit(Protocol):
     def tracer(self, tenant_id: str, utilisateur: str, role: str, action: str,
-               client_id: int | None = None, motif: str | None = None) -> None: ...
+               client_id: int | None = None, motif: str | None = None, objet: str | None = None,
+               objet_id: str | None = None, ip: str | None = None) -> None: ...
 
 
 class JournalDecisions(Protocol):
@@ -126,9 +127,10 @@ class AuditMemoire:
     def __init__(self) -> None:
         self.lignes: list[dict] = []
 
-    def tracer(self, tenant_id, utilisateur, role, action, client_id=None, motif=None) -> None:
-        self.lignes.append({"tenant_id": tenant_id, "utilisateur": utilisateur, "role": role,
-                            "action": action, "client_id": client_id, "motif": motif})
+    def tracer(self, tenant_id, utilisateur, role, action, client_id=None, motif=None, objet=None,
+               objet_id=None, ip=None) -> None:
+        self.lignes.append({"tenant_id": tenant_id, "utilisateur": utilisateur, "role": role, "action": action,
+                            "objet": objet, "objet_id": objet_id, "client_id": client_id, "motif": motif, "ip": ip})
 
 
 class DecisionsMemoire:

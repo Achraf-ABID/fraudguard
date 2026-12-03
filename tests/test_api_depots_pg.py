@@ -75,8 +75,19 @@ def test_mauvaise_cle_refusee(pg):
 
 
 def test_audit(pg):
-    pg.tracer("banque-demo", "analyste", "analyste", "lecture_fiche", client_id=1, motif="ALERTE-1")
+    import psycopg
+
+    pg.tracer("banque-demo", "analyste", "analyste", "lecture_fiche", client_id=1, motif="ALERTE-1",
+              objet="client", objet_id="1", ip="10.0.0.7")
+    pg.tracer("banque-demo", "testeur", "testeur", "recherche_client", objet="recherche")
     with pg.pool.connection() as conn:
-        ligne = conn.execute("SELECT utilisateur, role, action, client_id, motif FROM audit_log").fetchone()
-    assert ligne == {"utilisateur": "analyste", "role": "analyste", "action": "lecture_fiche", "client_id": 1,
-                     "motif": "ALERTE-1"}
+        lignes = conn.execute("SELECT utilisateur, role, action, objet, objet_id, client_id, motif, host(ip) AS ip "
+                              "FROM audit_log ORDER BY audit_id").fetchall()
+        with pytest.raises(psycopg.errors.RaiseException, match="ajout seul"):
+            conn.execute("DELETE FROM audit_log")
+    assert lignes == [
+        {"utilisateur": "analyste", "role": "analyste", "action": "lecture_fiche", "objet": "client",
+         "objet_id": "1", "client_id": 1, "motif": "ALERTE-1", "ip": "10.0.0.7"},
+        {"utilisateur": "testeur", "role": "testeur", "action": "recherche_client", "objet": "recherche",
+         "objet_id": None, "client_id": None, "motif": None, "ip": None},
+    ]

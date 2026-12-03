@@ -4,7 +4,7 @@ Règles communes (docs/api.md § 1) :
 - le tenant_id vient du jeton ; une ressource d'une autre banque renvoie 404 ;
 - le masquage est fait ici (api/masquage.py), selon le rôle le plus élevé ;
 - motif obligatoire pour l'analyste sur la fiche et l'historique (400 sinon) ;
-- lecture de fiche et import de fichier sont tracés dans audit_log.
+- toute consultation est tracée dans audit_log avant la réponse (api/audit.py, M2-10).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 
-from api import masquage
+from api import audit, masquage
 from api.auth import User, require_role, require_role_ou_admin
 from api.cartes import EtatIndisponible
 from api.depots import decoder_curseur, page, stats_decisions
@@ -50,12 +50,6 @@ def _exiger_motif(user: User, motif: str | None) -> str | None:
     return motif
 
 
-def _tracer(request: Request, user: User, action: str, client_id: int | None = None,
-            motif: str | None = None) -> None:
-    request.app.state.audit.tracer(user.tenant_id, user.username, masquage.role_principal(user), action,
-                                   client_id=client_id, motif=motif)
-
-
 def _ms(jour: date) -> int:
     return int(datetime.combine(jour, time(), tzinfo=UTC).timestamp() * 1000)
 
@@ -89,6 +83,7 @@ def chercher_clients(request: Request, user: Testeur,
         items.append({"client_id": c["client_id"], "nom_affiche": masquage.nom_affiche(c, role),
                       "ville": c.get("ville"), "nb_cartes": len(cartes),
                       "niveau_risque": masquage.niveau_risque(ouvertes)})
+    audit.tracer(request, user, "recherche_client")  # le texte cherché n'est pas gardé : il peut être un nom
     return {"items": items, "next_cursor": resultat["next_cursor"]}
 
 
@@ -99,7 +94,7 @@ def fiche_client(request: Request, user: Testeur, client_id: int, motif: Motif =
     role = masquage.role_principal(user)
     cartes = request.app.state.clients.cartes(user.tenant_id, client_id)
     ouvertes = request.app.state.alertes.ouvertes(user.tenant_id, [k["card_id"] for k in cartes]) if cartes else 0
-    _tracer(request, user, "lecture_fiche", client_id, motif)
+    audit.tracer(request, user, "lecture_fiche", objet_id=client_id, client_id=client_id, motif=motif)
     return {
         "client_id": client_id,
         "identite": masquage.identite(client, role),
@@ -129,7 +124,8 @@ def transactions_client(request: Request, user: Testeur, client_id: int, motif: 
     resultat = page(lignes, position, limit)
     alertes = request.app.state.alertes.par_transactions(
         user.tenant_id, [d["transaction_id"] for d in resultat["items"]]) if resultat["items"] else {}
-    _tracer(request, user, "lecture_fiche", client_id, motif)
+    audit.tracer(request, user, "lecture_fiche", objet="transactions", objet_id=client_id, client_id=client_id,
+                 motif=motif)
     champs = ("transaction_id", "card_id", "event_time", "amount", "category", "merchant", "decision", "score")
     items = [{**{k: d.get(k) for k in champs}, "alert_id": alertes.get(d["transaction_id"])}
              for d in resultat["items"]]
@@ -155,6 +151,7 @@ def profil_carte(request: Request, user: Testeur, card_id: str) -> dict:
         raise HTTPException(404, "Carte introuvable")
     profil = profil or {}
     client = request.app.state.clients.client(user.tenant_id, carte["client_id"]) if carte else None
+    audit.tracer(request, user, "lecture_carte", objet_id=card_id, client_id=(carte or {}).get("client_id"))
     return {
         "card_id": card_id,
         "statut": (carte or {}).get("statut") or profil.get("statut", "active"),
@@ -178,5 +175,5 @@ async def upload(request: Request, user: Testeur,
         resultat = importer(contenu, user.tenant_id, request.app.state.modele, request.app.state.seuils)
     except FichierRefuse as exc:
         raise HTTPException(422, str(exc)) from exc
-    _tracer(request, user, "import_fichier")
+    audit.tracer(request, user, "import_fichier", objet_id=fichier.filename)
     return resultat

@@ -58,18 +58,27 @@ Règles d'application (M2-09, `api/masquage.py`) :
 - Les messages d'erreur et le journal de l'API ne recopient jamais une valeur reçue ni une donnée client.
 
 ### 1.6 Journal d'audit
-Ces appels créent une ligne dans `audit_log` (utilisateur, rôle, action, objet, identifiant, motif, date, IP) :
+**Toute consultation de données client crée une ligne** dans `audit_log` **avant** que la réponse parte
+(`api/audit.py`, M2-10) : utilisateur, rôle, action, objet, identifiant de l'objet, client, motif, IP, date.
+Si la ligne ne peut pas être écrite, la consultation est refusée (**503**) : pas de lecture sans trace.
 
-| Action | Endpoint |
-|---|---|
-| `lecture_fiche` | `GET /clients/{id}`, `GET /clients/{id}/transactions` |
-| `blocage_carte` | `POST /cards/{id}/block` |
-| `traitement_alerte` | `PATCH /alerts/{id}` |
-| `import_fichier` | `POST /upload` |
-| `export_rgpd`, `effacement_rgpd` | `POST /rgpd/{client_id}/…` |
-| `reglage_seuils` | `PUT /config/thresholds` |
+| Action | Objet | Endpoint |
+|---|---|---|
+| `recherche_client` | `recherche` | `GET /clients?q=` (le texte cherché n'est **pas** gardé : ce peut être un nom) |
+| `lecture_fiche` | `client` | `GET /clients/{id}` |
+| `lecture_fiche` | `transactions` | `GET /clients/{id}/transactions` |
+| `lecture_carte` | `carte` | `GET /cards/{id}/profile` |
+| `import_fichier` | `fichier` (nom du fichier) | `POST /upload` |
+| `blocage_carte` | `carte` | `POST /cards/{id}/block` |
+| `traitement_alerte` | `alerte` | `PATCH /alerts/{id}` |
+| `modification_seuils` | `seuils` | `PUT /config/thresholds` |
+| `export_rgpd`, `effacement_rgpd` | `client` | `POST /rgpd/{client_id}/…` |
 
-Le journal est **en ajout seul** (aucune mise à jour ni suppression).
+- Pas de ligne pour un refus (400 motif manquant, 403, 404) ni pour les agrégats sans donnée client (`/stats/today`).
+- L'IP est celle de l'appelant ; l'en-tête `X-Forwarded-For` n'est lu que derrière un proxy de confiance
+  (`FRAUDGUARD_PROXY_CONFIANCE=1`, déploiement M2-13), sinon il pourrait être falsifié.
+- Une ligne ne contient jamais de donnée personnelle : seulement des identifiants.
+- Le journal est **en ajout seul** : la base refuse toute modification, suppression ou vidage (triggers de `oltp/schema.sql`).
 
 ### 1.7 Erreurs
 Toutes les erreurs ont la même forme :
@@ -303,8 +312,8 @@ Une alerte peut être envoyée en `POST` vers une URL configurée par banque, av
 | Format de `tenant_id` (`banque-demo`) dans les données de test et le simulateur (`--tenant`) | M1 | à corriger |
 | Motif obligatoire aussi pour le superviseur ? | équipe | à discuter |
 | Déblocage d'une carte | équipe | hors POC pour l'instant |
-| Colonnes `objet`, `objet_id`, `ip` de `audit_log` (l'API les remplira dès qu'elles existent) | M1 | à ajouter |
-| Recherche par nom pour le testeur : taper un nom complet et voir « J. B*** » confirme qu'une personne est cliente. Pistes : recherche par nom réservée à l'analyste+, ou tracée dans l'audit (`recherche_client`) | équipe (M2, M4) | à discuter |
+| Colonnes `objet`, `objet_id`, `ip` de `audit_log` | M1 + M2-10 | fait (PR base clients) |
+| Recherche par nom pour le testeur : taper un nom complet et voir « J. B*** » confirme qu'une personne est cliente. Chaque recherche est tracée (`recherche_client`, M2-10) ; reste à décider si on la réserve à l'analyste+ | équipe (M2, M4) | à discuter |
 
 ## 6. Où l'API lit ses données (M2-08)
 | Donnée | Stockage | Écrit par |

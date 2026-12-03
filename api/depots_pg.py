@@ -68,11 +68,11 @@ class Postgres:
         return lignes[0] if lignes else None
 
     # JournalAudit
-    def tracer(self, tenant_id, utilisateur, role, action, client_id=None, motif=None) -> None:
-        # TODO (correctif M1 en attente) : ajouter objet, objet_id et ip quand audit_log les aura.
+    def tracer(self, tenant_id, utilisateur, role, action, client_id=None, motif=None, objet=None,
+               objet_id=None, ip=None) -> None:
         with self.pool.connection() as conn:
             conn.execute(
-                "INSERT INTO audit_log (tenant_id, utilisateur, role, action, client_id, motif) "
-                "VALUES (%s, %s, %s, %s, %s, %s)",
-                (tenant_id, utilisateur, role, action, client_id, motif),
+                "INSERT INTO audit_log (tenant_id, utilisateur, role, action, objet, objet_id, client_id, motif, ip) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::inet)",
+                (tenant_id, utilisateur, role, action, objet, objet_id, client_id, motif, ip),
             )
