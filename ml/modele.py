@@ -7,7 +7,12 @@ Même interface que le modèle provisoire de M2 (`api/regles.py`) :
     modele.version                               # ex. « lightgbm-fraudguard@1 »
 
 Les raisons viennent des contributions SHAP calculées par LightGBM lui-même (TreeSHAP,
-`pred_contrib=True`) : pas de dépendance supplémentaire. M5-04 ajoutera Isolation Forest.
+`pred_contrib=True`) : pas de dépendance supplémentaire.
+
+Isolation Forest (M5-04, H3) : si le modèle a un détecteur d'anomalie ACTIVÉ (décidé à l'entraînement :
+seulement s'il fait baisser le coût sur la validation), un paiement plus étrange que 99 % des paiements
+normaux voit son score relevé à SCORE_ANOMALIE (au moins un contrôle 3-D Secure), avec la raison
+« Comportement très inhabituel » en tête.
 
 Le profil attendu (dict, docs/features.md § 4) :
     statut, tranche_age,
@@ -28,6 +33,8 @@ from ml.features import CATEGORIES, FEATURES, ProfilCarte
 
 NOM_MODELE = "fraudguard"
 ALIAS_PRODUCTION = "champion"
+SCORE_ANOMALIE = 0.5  # = seuil 3-D Secure par défaut de l'API : une anomalie déclenche au moins un contrôle
+CHEMIN_ANOMALIE = "anomalie/detecteur.joblib"
 
 
 # Libellé lisible de chaque feature (affiché dans le site et les alertes)
@@ -81,9 +88,11 @@ def _tx_en_dict(tx) -> dict:
 
 
 class ModeleFraudGuard:
-    def __init__(self, booster, version: str):
+    def __init__(self, booster, version: str, anomalie=None, utiliser_anomalie: bool = False):
         self.booster = booster
         self.version = version
+        self.anomalie = anomalie  # ml.anomalie.DetecteurAnomalie ou None
+        self.utiliser_anomalie = bool(utiliser_anomalie and anomalie is not None)
 
     # ------------------------------------------------------------ chargement
     @classmethod
@@ -97,11 +106,29 @@ class ModeleFraudGuard:
         uri = uri or f"models:/{NOM_MODELE}@{ALIAS_PRODUCTION}"
         booster = mlflow.lightgbm.load_model(uri)
         booster = getattr(booster, "booster_", booster)
-        version = uri.split("/")[-1]
+        version, run_id = uri.split("/")[-1], None
         if "@" in version:  # alias -> numéro de version
             nom, alias = version.split("@")
-            version = f"{nom}@{MlflowClient().get_model_version_by_alias(nom, alias).version}"
-        return cls(booster, f"lightgbm-{version}")
+            mv = MlflowClient().get_model_version_by_alias(nom, alias)
+            version, run_id = f"{nom}@{mv.version}", mv.run_id
+        anomalie, utiliser = cls._charger_anomalie(run_id)
+        return cls(booster, f"lightgbm-{version}", anomalie, utiliser)
+
+    @staticmethod
+    def _charger_anomalie(run_id: str | None):
+        """Détecteur d'anomalie enregistré avec le run (M5-04) ; (None, False) pour un modèle v0."""
+        if run_id is None:
+            return None, False
+        import joblib
+        import mlflow
+        from mlflow.exceptions import MlflowException
+
+        try:
+            chemin = mlflow.artifacts.download_artifacts(run_id=run_id, artifact_path=CHEMIN_ANOMALIE)
+            config = mlflow.artifacts.load_dict(f"runs:/{run_id}/anomalie/config.json")
+        except (MlflowException, OSError):
+            return None, False
+        return joblib.load(chemin), bool(config.get("utiliser_anomalie", False))
 
     @classmethod
     def depuis_fichier(cls, chemin: str | Path, version: str = "lightgbm-fichier") -> ModeleFraudGuard:
@@ -116,6 +143,9 @@ class ModeleFraudGuard:
 
     def features(self, tx, profil: dict | None) -> dict:
         profil = profil or {}
+        # L'API (M2-05) fournit déjà les 22 valeurs, calculées par le même code : pas de second calcul
+        if isinstance(profil.get("features"), dict) and set(FEATURES) <= set(profil["features"]):
+            return {k: profil["features"][k] for k in FEATURES}
         historique = [
             (pd.Timestamp(p["event_time"]), float(p["montant"]), p["categorie"], p["commercant"])
             for p in profil.get("historique", [])
@@ -138,4 +168,11 @@ class ModeleFraudGuard:
              "libelle": _libelle(FEATURES[i], valeurs[FEATURES[i]])}
             for i in ordre[:3]
         ]
+        if self.utiliser_anomalie:
+            anomalie = float(self.anomalie.score(x)[0])
+            if anomalie >= self.anomalie.seuil:
+                score = max(score, SCORE_ANOMALIE)
+                raisons = [{"feature": "anomalie", "impact": round(anomalie, 4),
+                            "libelle": f"Comportement très inhabituel (plus étrange que {anomalie:.0%} "
+                                       "des paiements normaux)"}, *raisons[:2]]
         return round(score, 4), raisons

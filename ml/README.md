@@ -9,6 +9,8 @@
 | `notebooks/01_eda.ipynb` | Notebook d'EDA, qui s'appuie sur `eda.py` | M5-01 |
 | `train.py` | Entraîne LightGBM, compare à la baseline, enregistre dans MLflow (registre `fraudguard`, alias `champion`) | M5-03 |
 | `modele.py` | `ModeleFraudGuard` : le modèle tel que l'API l'appelle (`evaluer(tx, profil)` → score + 3 raisons SHAP) | M5-03 |
+| `anomalie.py` | Isolation Forest appris sur les paiements légitimes (H3) | M5-04 |
+| `explication.py` | Valeurs SHAP de LightGBM, importance globale et graphiques | M5-04 |
 | `features.py` | Les 22 features : calcul hors ligne (`calculer_features`) et en ligne pour l'API (`ProfilCarte`), mêmes valeurs (H8) | M5-02 |
 
 Détails des données et du découpage : [`docs/donnees.md`](../docs/donnees.md). Features : [`docs/features.md`](../docs/features.md). Hypothèses : [`docs/hypotheses.md`](../docs/hypotheses.md).
@@ -23,7 +25,7 @@ python -m ml.donnees
 python -m ml.eda
 python -m ml.baseline
 python -m ml.features   # -> data/ml/features.parquet + resultats/features.md
-python -m ml.train      # -> modèle dans MLflow + resultats/modele_v0.md
+python -m ml.train      # -> modèle dans MLflow + resultats/modele_v1.md + graphiques SHAP
 mlflow ui --backend-store-uri sqlite:///data/ml/mlflow.db   # interface MLflow : http://localhost:5000
 pip install jupyter && jupyter notebook ml/notebooks/01_eda.ipynb
 ```
