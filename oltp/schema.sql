@@ -31,7 +31,9 @@ CREATE TABLE clients (
     metier_chiffre       BYTEA,
     ville                TEXT,                 -- en clair : l'analyste voit la ville
     tranche_age          TEXT,                 -- ex : '30-39', utile au modèle
-    cree_le              TIMESTAMPTZ NOT NULL DEFAULT now()
+    cree_le              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- permet aux cartes de pointer vers (client, banque) : voir la table cartes
+    CONSTRAINT clients_id_tenant UNIQUE (client_id, tenant_id)
 );
 
 -- ---------------------------------------------------------
@@ -39,12 +41,15 @@ CREATE TABLE clients (
 -- ---------------------------------------------------------
 CREATE TABLE cartes (
     card_id      TEXT PRIMARY KEY,             -- même hachage que dans Kafka
-    client_id    INT  NOT NULL REFERENCES clients(client_id) ON DELETE CASCADE,
+    client_id    INT  NOT NULL,
     tenant_id    TEXT NOT NULL REFERENCES tenants(tenant_id),
     derniers_4   CHAR(4) NOT NULL,             -- pour afficher **** 1234
     statut       TEXT NOT NULL DEFAULT 'active'
                  CHECK (statut IN ('active', 'bloquee')),
-    modifie_le   TIMESTAMPTZ NOT NULL DEFAULT now()
+    modifie_le   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- une carte appartient à un client DE LA MÊME BANQUE (isolation jusque dans la base)
+    CONSTRAINT cartes_client_meme_banque FOREIGN KEY (client_id, tenant_id)
+        REFERENCES clients(client_id, tenant_id) ON DELETE CASCADE
 );
 
 -- ---------------------------------------------------------
@@ -57,9 +62,26 @@ CREATE TABLE audit_log (
     role         TEXT NOT NULL,                -- testeur, analyste, superviseur, admin
     action       TEXT NOT NULL,                -- ex : 'lecture_fiche', 'blocage_carte'
     client_id    INT,                          -- pas de lien strict : l'audit reste après un effacement RGPD
+    objet        TEXT,                         -- 'client', 'carte', 'alerte', 'fichier', 'seuils'
+    objet_id     TEXT,                         -- ex : '102', card_id, 'ALERTE-42', nom du fichier
     motif        TEXT,                         -- ex : numéro d'alerte
+    ip           INET,                         -- adresse de l'appel (docs/api.md § 1.6)
     fait_le      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Le journal est en AJOUT SEUL : aucune modification, aucune suppression, même par erreur.
+CREATE FUNCTION audit_ajout_seul() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'audit_log est en ajout seul : % interdit', TG_OP;
+END $$;
+
+CREATE TRIGGER audit_log_pas_de_modification
+    BEFORE UPDATE OR DELETE ON audit_log
+    FOR EACH ROW EXECUTE FUNCTION audit_ajout_seul();
+
+CREATE TRIGGER audit_log_pas_de_vidage
+    BEFORE TRUNCATE ON audit_log
+    FOR EACH STATEMENT EXECUTE FUNCTION audit_ajout_seul();
 
 -- ---------------------------------------------------------
 -- 5. Demandes RGPD (accès ou effacement)
