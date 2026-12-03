@@ -1,0 +1,192 @@
+{
+  "nb_arbres": 909,
+  "validation": {
+    "transactions": 371825,
+    "fraudes": 2286,
+    "pr_auc": 0.9871,
+    "rappel_a_1pct_alertes": 0.9913,
+    "comparaison_baseline": {
+      "taux_alertes": 0.03969,
+      "baseline": {
+        "matrice_confusion": {
+          "vp": 1542,
+          "fp": 13217,
+          "fn": 744,
+          "vn": 356322
+        },
+        "precision": 0.1045,
+        "rappel": 0.6745,
+        "montant_intercepte": 1131767.15,
+        "part_montant_intercepte": 0.9275,
+        "taux_alertes": 0.03969,
+        "taux_faux_positifs": 0.03555,
+        "cout_total": 198860.59
+      },
+      "modele": {
+        "matrice_confusion": {
+          "vp": 2283,
+          "fp": 12476,
+          "fn": 3,
+          "vn": 357063
+        },
+        "precision": 0.1547,
+        "rappel": 0.9987,
+        "montant_intercepte": 1219457.61,
+        "part_montant_intercepte": 0.9993,
+        "taux_alertes": 0.03969,
+        "taux_faux_positifs": 0.03355,
+        "cout_total": 107465.13
+      }
+    },
+    "seuil_api_0_50": {
+      "matrice_confusion": {
+        "vp": 2119,
+        "fp": 45,
+        "fn": 167,
+        "vn": 369494
+      },
+      "precision": 0.9792,
+      "rappel": 0.9269,
+      "montant_intercepte": 1171714.79,
+      "part_montant_intercepte": 0.9602,
+      "taux_alertes": 0.00582,
+      "taux_faux_positifs": 0.00012,
+      "cout_total": 55267.95
+    }
+  },
+  "rejeu": {
+    "transactions": 555719,
+    "fraudes": 2145,
+    "pr_auc": 0.9706,
+    "rappel_a_1pct_alertes": 0.9869,
+    "comparaison_baseline": {
+      "taux_alertes": 0.04513,
+      "baseline": {
+        "matrice_confusion": {
+          "vp": 1437,
+          "fp": 23643,
+          "fn": 708,
+          "vn": 529931
+        },
+        "precision": 0.0573,
+        "rappel": 0.6699,
+        "montant_intercepte": 1055320.83,
+        "part_montant_intercepte": 0.9312,
+        "taux_alertes": 0.04513,
+        "taux_faux_positifs": 0.04254,
+        "cout_total": 271458.85
+      },
+      "modele": {
+        "matrice_confusion": {
+          "vp": 2135,
+          "fp": 22945,
+          "fn": 10,
+          "vn": 530629
+        },
+        "precision": 0.0851,
+        "rappel": 0.9953,
+        "montant_intercepte": 1132489.18,
+        "part_montant_intercepte": 0.9993,
+        "taux_alertes": 0.04513,
+        "taux_faux_positifs": 0.04129,
+        "cout_total": 190800.5
+      }
+    },
+    "seuil_api_0_50": {
+      "matrice_confusion": {
+        "vp": 1888,
+        "fp": 51,
+        "fn": 257,
+        "vn": 553523
+      },
+      "precision": 0.9737,
+      "rappel": 0.8802,
+      "montant_intercepte": 1062127.91,
+      "part_montant_intercepte": 0.9372,
+      "taux_alertes": 0.00349,
+      "taux_faux_positifs": 9e-05,
+      "cout_total": 77268.77
+    }
+  },
+  "h3": {
+    "validation": {
+      "fraudes_manquees_par_lightgbm": 167,
+      "recuperees_par_isolation_forest": 31,
+      "part_recuperee": 0.1856,
+      "montant_recupere": 27051.63,
+      "alertes_en_plus": 2383,
+      "pr_auc_isolation_forest_seul": 0.4761,
+      "lightgbm_seul": {
+        "matrice_confusion": {
+          "vp": 2119,
+          "fp": 45,
+          "fn": 167,
+          "vn": 369494
+        },
+        "precision": 0.9792,
+        "rappel": 0.9269,
+        "montant_intercepte": 1171714.79,
+        "part_montant_intercepte": 0.9602,
+        "taux_alertes": 0.00582,
+        "taux_faux_positifs": 0.00012,
+        "cout_total": 55267.95
+      },
+      "lightgbm_plus_anomalie": {
+        "matrice_confusion": {
+          "vp": 2150,
+          "fp": 2397,
+          "fn": 136,
+          "vn": 367142
+        },
+        "precision": 0.4728,
+        "rappel": 0.9405,
+        "montant_intercepte": 1198766.42,
+        "part_montant_intercepte": 0.9824,
+        "taux_alertes": 0.01223,
+        "taux_faux_positifs": 0.00645,
+        "cout_total": 47125.32
+      },
+      "anomalie_rentable": true
+    },
+    "rejeu": {
+      "fraudes_manquees_par_lightgbm": 257,
+      "recuperees_par_isolation_forest": 49,
+      "part_recuperee": 0.1907,
+      "montant_recupere": 36375.19,
+      "alertes_en_plus": 5227,
+      "pr_auc_isolation_forest_seul": 0.3509,
+      "lightgbm_seul": {
+        "matrice_confusion": {
+          "vp": 1888,
+          "fp": 51,
+          "fn": 257,
+          "vn": 553523
+        },
+        "precision": 0.9737,
+        "rappel": 0.8802,
+        "montant_intercepte": 1062127.91,
+        "part_montant_intercepte": 0.9372,
+        "taux_alertes": 0.00349,
+        "taux_faux_positifs": 9e-05,
+        "cout_total": 77268.77
+      },
+      "lightgbm_plus_anomalie": {
+        "matrice_confusion": {
+          "vp": 1937,
+          "fp": 5229,
+          "fn": 208,
+          "vn": 548345
+        },
+        "precision": 0.2703,
+        "rappel": 0.903,
+        "montant_intercepte": 1098503.1,
+        "part_montant_intercepte": 0.9693,
+        "taux_alertes": 0.0129,
+        "taux_faux_positifs": 0.00941,
+        "cout_total": 82464.58
+      },
+      "anomalie_rentable": false
+    }
+  },
+  "utiliser_anomalie": true
+}
