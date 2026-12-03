@@ -179,9 +179,12 @@ class DemoApi:
         if self.role == ADMIN_ROLE or _niveau(self.role) < _niveau(minimum):
             raise ApiError(403, "role_insuffisant", f"Rôle {minimum} requis.")
 
-    def _tracer(self, action: str, objet: str, client_id: int | None = None, motif: str | None = None) -> None:
+    def _tracer(self, action: str, objet: str, objet_id: str | int | None = None, client_id: int | None = None,
+                motif: str | None = None) -> None:
+        """Une ligne d'audit comme l'API (docs/api.md § 1.6) : des identifiants, jamais de donnée personnelle."""
         self._audit.append({"utilisateur": self.utilisateur, "role": self.role, "action": action, "objet": objet,
-                            "client_id": client_id, "motif": motif, "fait_le": _iso(_maintenant()), "ip": "127.0.0.1"})
+                            "objet_id": None if objet_id is None else str(objet_id), "client_id": client_id,
+                            "motif": motif, "fait_le": _iso(_maintenant()), "ip": "127.0.0.1"})
 
     def _client(self, client_id: int) -> dict:
         client = self._clients.get(int(client_id))
@@ -324,6 +327,7 @@ class DemoApi:
         q = (q or "").strip().lower()
         if len(q) < 2:
             raise ApiError(400, "recherche_trop_courte", "Tapez au moins 2 caractères.")
+        self._tracer("recherche_client", "recherche")  # le texte cherché n'est pas gardé : ce peut être un nom
         items = []
         for c in self._clients.values():
             if q in f"{c['prenom']} {c['nom']} {c['ville']} {c['client_id']}".lower():
@@ -336,7 +340,7 @@ class DemoApi:
         self._exiger("testeur")
         self._verifier_motif(motif)
         c = self._client(client_id)
-        self._tracer("lecture_fiche", "client", c["client_id"], motif)
+        self._tracer("lecture_fiche", "client", c["client_id"], c["client_id"], motif)
         identite = self._identite(c)
         cartes = [{"card_id": k["card_id"], "numero": f"**** {k['derniers_4']}", "statut": k["statut"]}
                   for k in self._cartes.values() if k["client_id"] == c["client_id"]]
@@ -349,7 +353,7 @@ class DemoApi:
         self._exiger("testeur")
         self._verifier_motif(motif)
         c = self._client(client_id)
-        self._tracer("lecture_fiche", "transactions", c["client_id"], motif)
+        self._tracer("lecture_fiche", "transactions", c["client_id"], c["client_id"], motif)
         cartes = {k for k, v in self._cartes.items() if v["client_id"] == c["client_id"]}
         champs = ("transaction_id", "card_id", "event_time", "amount", "category", "merchant", "decision", "score", "alert_id")
         lignes = sorted((t for t in self._transactions if t["card_id"] in cartes), key=lambda t: -t["event_time"])
@@ -358,6 +362,7 @@ class DemoApi:
     def profil_carte(self, card_id: str) -> dict:
         self._exiger("testeur")
         carte = self._carte(card_id)
+        self._tracer("lecture_carte", "carte", card_id, carte["client_id"])
         tx = [t for t in self._transactions if t["card_id"] == card_id]
         derniere = max((t["event_time"] for t in tx), default=None)
         return {"card_id": card_id, "statut": carte["statut"], "nb_tx_1h": self._nb_tx(card_id, 1),
@@ -373,7 +378,7 @@ class DemoApi:
         if carte["statut"] == "bloquee":
             raise ApiError(409, "carte_deja_bloquee", "La carte est déjà bloquée.")
         carte["statut"] = "bloquee"
-        self._tracer("blocage_carte", "carte", carte["client_id"], motif)
+        self._tracer("blocage_carte", "carte", card_id, carte["client_id"], motif)
         return {"card_id": card_id, "statut": "bloquee", "bloquee_le": _iso(_maintenant()), "par": self.utilisateur}
 
     def alertes(self, statut: str = "ouverte", card_id: str | None = None, cursor: str | None = None) -> dict:
@@ -398,7 +403,7 @@ class DemoApi:
             raise ApiError(409, "alerte_deja_traitee", "Cette alerte a déjà été traitée.")
         alerte.update(statut=statut, commentaire=commentaire or None, traitee_par=self.utilisateur,
                       traitee_le=_iso(_maintenant()))
-        self._tracer("traitement_alerte", alert_id, self._cartes.get(alerte["card_id"], {}).get("client_id"), alert_id)
+        self._tracer("traitement_alerte", "alerte", alert_id, self._cartes.get(alerte["card_id"], {}).get("client_id"))
         return alerte
 
     def importer(self, nom_fichier: str, contenu: bytes) -> dict:
@@ -423,7 +428,7 @@ class DemoApi:
                 y.append(ligne["is_fraud"].strip() == "1")
                 choisies.append(d)
                 montants.append(tx["amount"])
-        self._tracer("import_fichier", nom_fichier)
+        self._tracer("import_fichier", "fichier", nom_fichier)
         metriques = None
         if rapport.a_etiquette:
             from ml.metrics import alertes_depuis_decisions
@@ -473,7 +478,7 @@ class DemoApi:
         c = self._client(client_id)
         cartes = [k for k in self._cartes.values() if k["client_id"] == c["client_id"]]
         ids = {k["card_id"] for k in cartes}
-        self._tracer("export_rgpd", "client", c["client_id"])
+        self._tracer("export_rgpd", "client", c["client_id"], c["client_id"])
         doc = {"client": c, "cartes": cartes,
                "transactions": [t for t in self._transactions if t["card_id"] in ids],
                "alertes": [a for a in self._alertes.values() if a["card_id"] in ids]}
@@ -488,7 +493,7 @@ class DemoApi:
         for k in cartes:
             del self._cartes[k]
         del self._clients[c["client_id"]]
-        self._tracer("effacement_rgpd", "client", c["client_id"], motif)
+        self._tracer("effacement_rgpd", "client", c["client_id"], c["client_id"], motif)
         return {"demande_id": len(self._audit), "statut": "traitee",
                 "effets": {"identite_supprimee": True, "cartes_dissociees": len(cartes)},
                 "conservation_legale": "transactions conservées anonymisées (obligation légale)"}
@@ -520,5 +525,5 @@ class DemoApi:
                     "cout_estime": {"avant": cout(avant), "apres": cout(apres)}}
         self._seuils.update(seuil_3ds=seuil_3ds, seuil_refus=seuil_refus, maj_le=_iso(_maintenant()),
                             maj_par=self.utilisateur)
-        self._tracer("reglage_seuils", f"{seuil_3ds}/{seuil_refus}")
+        self._tracer("modification_seuils", "seuils", f"{seuil_3ds}/{seuil_refus}")
         return {**self._seuils, "model_version": MODELE}

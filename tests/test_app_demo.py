@@ -176,3 +176,45 @@ def test_indicateurs_demo_coherents():
 
 def test_indicateurs_ouverts_a_l_admin():
     assert DemoApi("admin").indicateurs()["jours"]
+
+
+def test_audit_demo_comme_m2_10():
+    """La démo trace les mêmes actions que l'API (docs/api.md § 1.6), avec objet et identifiant."""
+    api = DemoApi("superviseur")
+    nom = api._clients[101]["nom"]
+    api.chercher_clients(nom)
+    card_id = next(k for k, v in api._cartes.items() if v["client_id"] == 101)
+    api.profil_carte(card_id)
+    api.regler_seuils(0.4, 0.9)
+    lignes = {x["action"]: x for x in api.audit()["items"]}
+    assert lignes["recherche_client"]["objet"] == "recherche"
+    assert nom not in str(lignes["recherche_client"])  # le texte cherché n'est jamais gardé
+    assert (lignes["lecture_carte"]["objet"], lignes["lecture_carte"]["objet_id"],
+            lignes["lecture_carte"]["client_id"]) == ("carte", card_id, 101)
+    assert lignes["modification_seuils"]["objet"] == "seuils"
+    assert "reglage_seuils" not in lignes
+
+
+def test_pas_de_ligne_d_audit_pour_un_refus():
+    api = DemoApi("testeur")
+    with pytest.raises(ApiError):
+        api.chercher_clients("x")  # 1 caractère : refusé
+    assert all(x["action"] != "recherche_client" for x in DemoApi("superviseur").audit()["items"])
+    assert not api._audit
+
+
+def test_filtre_audit_couvre_toutes_les_actions():
+    """Chaque action tracée (démo et docs/api.md) existe dans le filtre de la page Audit."""
+    import re
+    from pathlib import Path
+
+    from app.ui import ACTIONS_AUDIT, action_audit
+
+    traces = {"recherche_client", "lecture_fiche", "lecture_carte", "import_fichier", "blocage_carte",
+              "traitement_alerte", "modification_seuils", "export_rgpd", "effacement_rgpd"}
+    assert traces <= set(ACTIONS_AUDIT)
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "api.md").read_text(encoding="utf-8")
+    section = doc[doc.index("### 1.6"):doc.index("### 1.7")]
+    if "recherche_client" in section:  # docs/api.md à jour avec M2-10
+        assert set(re.findall(r"^\| `([a-z_]+)`", section, flags=re.MULTILINE)) <= set(ACTIONS_AUDIT)
+    assert action_audit("action_future") == "Action future"

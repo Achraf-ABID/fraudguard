@@ -71,3 +71,24 @@ def champ_identite(valeur, champ: str, role: str) -> str:
     if valeur not in (None, ""):
         return str(valeur)
     return "non renseigné" if role in VISIBLE_PAR_ROLE.get(champ, set()) else "masqué"
+
+
+# Actions du journal d'audit (docs/api.md § 1.6, M2-10), dans l'ordre du filtre de la page Audit
+ACTIONS_AUDIT = {
+    "recherche_client": "Recherche de client",
+    "lecture_fiche": "Lecture de fiche",
+    "lecture_carte": "Lecture de carte",
+    "import_fichier": "Import de fichier",
+    "blocage_carte": "Blocage de carte",
+    "traitement_alerte": "Traitement d'alerte",
+    "modification_seuils": "Modification des seuils",
+    "export_rgpd": "Export RGPD",
+    "effacement_rgpd": "Effacement RGPD",
+}
+
+
+def action_audit(code: str | None) -> str:
+    """Libellé d'une action d'audit ; une action inconnue reste lisible plutôt que de disparaître."""
+    if not code:
+        return "—"
+    return ACTIONS_AUDIT.get(code, code.replace("_", " ").capitalize())
