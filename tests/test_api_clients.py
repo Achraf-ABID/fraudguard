@@ -192,7 +192,8 @@ def test_fiche_analyste_avec_motif_et_audit():
     assert corps["alertes_ouvertes"] == 1 and corps["niveau_risque"] == "moyen"
     assert corps["tranche_age"] == "30-39"
     assert app.state.audit.lignes == [{"tenant_id": "banque-demo", "utilisateur": "u1", "role": "analyste",
-                                       "action": "lecture_fiche", "client_id": 102, "motif": "ALERTE-1"}]
+                                       "action": "lecture_fiche", "objet": "client", "objet_id": "102",
+                                       "client_id": 102, "motif": "ALERTE-1", "ip": None}]
 
 
 def test_fiche_analyste_sans_motif_400_et_pas_d_audit():
