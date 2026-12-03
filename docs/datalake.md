@@ -24,6 +24,9 @@ Chaque nuit, le DAG Airflow (M3-07) enchaîne : Silver → contrôles qualité (
 5. **Heure** : `event_time` est l'heure locale du porteur. On ne la convertit **jamais** ([`docs/donnees.md`](donnees.md) § 5).
 6. **Point-in-time** : une étiquette de fraude n'est utilisée que **30 jours** après le paiement (délai réel de confirmation), comme dans [`docs/features.md`](features.md).
 7. Chaque table a une colonne `calcule_le` (date et heure du calcul) pour savoir de quand datent les chiffres.
+8. **Le « jour » de Gold n'est pas celui de l'Accueil** : `event_date` est le jour en heure locale du porteur,
+   alors que `/stats/today` (page Accueil) compte en UTC à partir de l'heure de décision. Autour de minuit, les chiffres
+   « du jour » de Superset et de l'Accueil peuvent donc différer un peu : ce n'est pas un bug.
 
 ## 3. Les 7 tables
 
@@ -130,6 +133,7 @@ tout de suite pour la démo).
 | `fausses_alertes` | long | paiements honnêtes en `3ds` ou `refuser` |
 | `precision`, `rappel` | double | `bloquées / (bloquées + fausses alertes)`, `bloquées / (bloquées + manquées)` |
 | `montant_fraude_bloque`, `montant_fraude_manque` | double | en dollars |
+| `cout_total` | double | coût de `ml/metrics.py` (fraudes manquées + 5 × fausses alertes + 3 × alertes), le même que la page Importer |
 | `calcule_le` | timestamp | heure du calcul |
 
 ## 4. Ce qui n'est pas dans Gold
@@ -141,7 +145,7 @@ tout de suite pour la démo).
 
 ## 5. Pour la suite
 
-- **M3-05** écrit `batch/gold.py` selon ce contrat, avec un test par table.
+- **M3-05** : `batch/gold.py` calcule ces tables ; mode d'emploi [`batch/GOLD.md`](../batch/GOLD.md).
 - **M3-06** (Feast) : entité `card_id` sur `features_transactions`, entités `merchant` et `category` sur les taux.
 - **M3-10** (entrepôt Superset) et **M4-11** : ne lisent que les tables `indicateurs_*` et `performance_modele_jour`.
 - **M3-08** : des contrôles Great Expectations seront ajoutés pour Gold (aucune feature hors bornes, taux entre 0 et 1).
