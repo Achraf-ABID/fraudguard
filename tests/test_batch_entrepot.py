@@ -166,6 +166,32 @@ def test_role_superset_en_lecture_seule(pg, lac):
         conn.execute(f"DROP ROLE IF EXISTS {role}")
 
 
+@avec_pg
+def test_compte_sans_droit_de_creer_un_role(pg, lac, monkeypatch, capsys):
+    """Un compte ordinaire charge quand même les chiffres ; seul le rôle de Superset est reporté."""
+    psycopg = pytest.importorskip("psycopg")
+    from batch.entrepot import main
+
+    conn, schema = pg
+    racine, gold, _ = lac
+    compte, mdp = f"chargeur_{uuid.uuid4().hex[:8]}", "test-chargeur"
+    base = conn.info.dbname
+    conn.execute(f"CREATE ROLE {compte} LOGIN PASSWORD '{mdp}'")
+    conn.execute(f'GRANT CREATE ON DATABASE "{base}" TO {compte}')
+    try:
+        params = psycopg.conninfo.conninfo_to_dict(DSN)
+        params.update(user=compte, password=mdp)
+        monkeypatch.setenv("SUPERSET_DB_PASSWORD", "x")
+        assert main(["--racine", str(racine), "--dsn", psycopg.conninfo.make_conninfo(**params),
+                     "--schema", schema]) == 0
+        assert _compter(conn, schema, "indicateurs_jour") == len(gold["indicateurs_jour"])
+        assert "n'a pas le droit de créer le rôle" in capsys.readouterr().err
+    finally:
+        conn.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+        conn.execute(f'REVOKE CREATE ON DATABASE "{base}" FROM {compte}')
+        conn.execute(f"DROP ROLE IF EXISTS {compte}")
+
+
 def test_arguments():
     from batch.entrepot import main
 
