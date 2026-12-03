@@ -18,6 +18,11 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:  # tests de l'état des cartes (tests/test_api_redis.py)
+        image: redis:7.4
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -37,4 +42,5 @@ jobs:
       - name: Tests
         env:
           FG_TEST_PG_DSN: host=localhost port=5432 dbname=postgres user=postgres password=ci
+          FG_TEST_REDIS_URL: redis://localhost:6379/15
         run: pytest -q

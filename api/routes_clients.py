@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 
 from api import masquage
 from api.auth import User, require_role, require_role_ou_admin
+from api.cartes import EtatIndisponible
 from api.depots import decoder_curseur, page, stats_decisions
 from api.import_csv import TAILLE_MAX, FichierRefuse, importer
 
@@ -139,9 +140,17 @@ def transactions_client(request: Request, user: Testeur, client_id: int, motif: 
 
 @router.get("/cards/{card_id}/profile", tags=["clients"])
 def profil_carte(request: Request, user: Testeur, card_id: str) -> dict:
-    """Profil de la carte. Provisoire : état en mémoire jusqu'à M2-03 (Redis)."""
+    """Profil de la carte, calculé depuis Redis à l'instant de son dernier paiement (docs/redis_keys.md § 3.2).
+
+    Le statut vient de PostgreSQL (source de vérité) quand la carte y est connue.
+    """
     carte = request.app.state.clients.carte(user.tenant_id, card_id)
-    profil = request.app.state.cartes.profil(user.tenant_id, card_id)
+    try:
+        profil = request.app.state.cartes.profil(user.tenant_id, card_id)
+    except EtatIndisponible as exc:
+        raise HTTPException(503, "État des cartes indisponible : réessayez") from exc
+    except ValueError as exc:  # card_id impossible (ex. « : ») : n'existe pas
+        raise HTTPException(404, "Carte introuvable") from exc
     if carte is None and profil is None:
         raise HTTPException(404, "Carte introuvable")
     profil = profil or {}
@@ -153,7 +162,7 @@ def profil_carte(request: Request, user: Testeur, card_id: str) -> dict:
         "nb_tx_24h": profil.get("nb_tx_24h", 0),
         "montant_moyen_30j": profil.get("montant_moyen_30j"),
         "derniere_tx": profil.get("derniere_tx"),
-        "tranche_age": (client or {}).get("tranche_age"),
+        "tranche_age": (client or {}).get("tranche_age") or profil.get("tranche_age"),
     }
 
 

@@ -5,7 +5,8 @@ Lancer en local (depuis la racine du dépôt) :
 Documentation interactive : http://localhost:8000/docs
 
 Stockage : en mémoire par défaut (tests, démo). Au démarrage du serveur,
-PostgreSQL est branché si POSTGRES_HOST est défini, MongoDB si MONGO_URL l'est.
+PostgreSQL est branché si POSTGRES_HOST est défini, MongoDB si MONGO_URL l'est,
+Redis (état des cartes, docs/redis_keys.md) si REDIS_URL l'est.
 """
 
 from __future__ import annotations
@@ -16,11 +17,11 @@ import time
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 
 from api import erreurs
 from api.auth import User, require_role
-from api.cartes import EtatCartesMemoire
+from api.cartes import EtatCartesMemoire, EtatIndisponible
 from api.decision import decider, seuils_par_defaut
 from api.depots import AlertesMemoire, AuditMemoire, ClientsMemoire, DecisionsMemoire
 from api.regles import ModeleRegles
@@ -36,6 +37,10 @@ def brancher_stockage(app: FastAPI) -> None:
         from api.depots_pg import Postgres
 
         app.state.clients = app.state.audit = Postgres()
+    if os.getenv("REDIS_URL"):
+        from api.redis_etat import EtatCartesRedis
+
+        app.state.cartes = EtatCartesRedis.depuis_url()
     if os.getenv("MONGO_URL"):
         from api.depots_mongo import Mongo
 
@@ -85,12 +90,21 @@ def journaliser(decision: dict, tx: Transaction, tenant_id: str) -> None:
 
 @app.get("/health", tags=["supervision"])
 def health() -> dict:
-    return {"statut": "ok", "dependances": {"modele": app.state.modele.version, "etat_cartes": "memoire"}}
+    cartes = app.state.cartes
+    redis = ("ok" if cartes.ping() else "indisponible") if hasattr(cartes, "ping") else "memoire"
+    return {"statut": "ok" if redis != "indisponible" else "degrade",
+            "dependances": {"modele": app.state.modele.version, "redis": redis}}
 
 
 @app.post("/score", response_model=ScoreResponse, tags=["décision"])
 def score(tx: Transaction, user: Testeur) -> dict:
     """Décide pour une transaction. Le tenant_id du jeton remplace celui du corps."""
-    decision = decider(tx, user.tenant_id, app.state.cartes, app.state.modele, app.state.seuils)
+    try:
+        decision = decider(tx, user.tenant_id, app.state.cartes, app.state.modele, app.state.seuils)
+    except EtatIndisponible as exc:  # sans Redis, impossible de savoir si la carte est bloquée
+        log.error("%s", exc)
+        raise HTTPException(503, "État des cartes indisponible : réessayez") from exc
+    except ValueError as exc:  # card_id impossible à ranger dans Redis (ex. contient « : »)
+        raise HTTPException(422, str(exc)) from exc
     journaliser(decision, tx, user.tenant_id)
     return decision

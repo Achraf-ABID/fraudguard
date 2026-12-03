@@ -24,6 +24,7 @@ docker exec -it fg-postgres psql -U fraudguard -d fraudguard -c "\dt"   # 5 tabl
 | PostgreSQL | `localhost:5432` |
 | S3 du Data Lake (SeaweedFS) | `http://localhost:8333` |
 | Alertes (MongoDB) | `mongodb://localhost:27017` |
+| État des cartes (Redis) | `redis://:REDIS_PASSWORD@localhost:6379/0` |
 
 ## Arrêter
 ```bash
