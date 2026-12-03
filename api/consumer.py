@@ -21,7 +21,6 @@ import time
 
 from api.cartes import EtatCartesMemoire
 from api.decision import decider, seuils_par_defaut
-from api.regles import ModeleRegles
 from api.schemas import Transaction
 
 
@@ -88,7 +87,11 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
         cartes = EtatCartesRedis.depuis_url()
     else:
         cartes = EtatCartesMemoire()
-    modele, seuils = ModeleRegles(), seuils_par_defaut()
+    from api.modele_service import charger_modele
+
+    (modele, etat), seuils = charger_modele(), seuils_par_defaut()
+    if etat["secours"]:
+        print(f"Modèle indisponible ({etat['erreur']}) : règles en secours", file=sys.stderr)
     latences = Latences()
     journal = None
     if os.getenv("MONGO_URL"):  # historique client et chiffres du jour (M2-08)

@@ -155,9 +155,9 @@ Sortie `200` :
   "score": 0.67,
   "seuils": { "seuil_3ds": 0.50, "seuil_refus": 0.85 },
   "raisons": [
-    { "feature": "amount_vs_mean_30d", "impact": 0.21, "libelle": "Montant 6× supérieur à la moyenne de la carte" },
-    { "feature": "hour", "impact": 0.12, "libelle": "Paiement à 3 h du matin" },
-    { "feature": "nb_tx_1h", "impact": 0.08, "libelle": "4 paiements dans la dernière heure" }
+    { "feature": "ratio_montant_moyenne_30j", "impact": 1.84, "libelle": "Montant 6.0× la moyenne de la carte" },
+    { "feature": "heure", "impact": 0.92, "libelle": "Paiement à 3 h" },
+    { "feature": "nb_tx_1h", "impact": 0.41, "libelle": "4 paiement(s) dans la dernière heure" }
   ],
   "model_version": "lightgbm-fraudguard@3",
   "latence_ms": 18
@@ -168,6 +168,11 @@ Règles :
 - Carte `bloquee` dans Redis → `refuser`, score `1.0`, raison unique `carte_bloquee`, sans appel au modèle.
 - Carte inconnue de Redis → score calculé sans historique, raison `carte_sans_historique` ajoutée.
 - Exactement **3 raisons** (SHAP), triées par impact décroissant, `libelle` lisible par un analyste.
+- Modèle servi (M2-07, `api/modele_service.py`) : le LightGBM de M5, alias `champion` du registre MLflow
+  (`MLFLOW_TRACKING_URI`). Avec le modèle, `impact` est une contribution SHAP en log-odds : positive, elle pousse vers
+  la fraude ; négative, vers un paiement normal. Avec les règles provisoires, c'est un poids entre 0 et 1.
+- Si le modèle ne se charge pas au démarrage, l'API décide avec les **règles en secours** (`model_version`
+  `regles-v0`) et `/health` passe en `degrade`.
 - Objectif : **p95 < 200 ms**.
 - Erreurs : `422` (champ manquant ou de mauvais type), `503` (modèle indisponible).
 - Le même calcul est utilisé par le consommateur Kafka `transactions` → `decisions` (M2-04) : le message publié dans `decisions` contient cette réponse + `tenant_id` + `card_id`.
@@ -285,9 +290,10 @@ Paramètre `simuler=true` : ne modifie rien et renvoie l'effet estimé sur les d
 ### 18. `GET /health` — santé
 Public. `200` si l'API répond, avec l'état des dépendances :
 ```json
-{ "statut": "ok", "dependances": { "redis": "ok", "postgres": "ok", "kafka": "ok", "modele": "lightgbm-fraudguard@3" } }
+{ "statut": "ok", "dependances": { "modele": "lightgbm-fraudguard@3", "modele_source": "mlflow", "modele_secours": false, "redis": "ok" } }
 ```
-`503` si une dépendance indispensable à `/score` est indisponible.
+`statut` vaut `degrade` si Redis est injoignable ou si le modèle tourne en secours (`modele_secours: true`).
+`modele_source` : `mlflow`, `fichier` ou `regles`. PostgreSQL et Kafka seront ajoutés avec M2-14 (supervision).
 
 ### 19. `GET /metrics` — métriques Prometheus
 Texte Prometheus, **non exposé** sur l'adresse publique (réseau interne Kubernetes uniquement). Métriques : requêtes par endpoint et code, latence (`p50`, `p95`, `p99`), décisions par type, erreurs du modèle.

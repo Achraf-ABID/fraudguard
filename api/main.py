@@ -24,6 +24,7 @@ from api.auth import User, require_role
 from api.cartes import EtatCartesMemoire, EtatIndisponible
 from api.decision import decider, seuils_par_defaut
 from api.depots import AlertesMemoire, AuditMemoire, ClientsMemoire, DecisionsMemoire
+from api.modele_service import charger_modele
 from api.regles import ModeleRegles
 from api.routes_clients import router as router_clients
 from api.schemas import ScoreResponse, Transaction
@@ -49,24 +50,31 @@ def brancher_stockage(app: FastAPI) -> None:
         app.state.decisions = app.state.alertes = mongo
 
 
+def brancher_modele(app: FastAPI) -> None:
+    """Modèle de M5 depuis MLflow ou un fichier, règles en secours (api/modele_service.py, M2-07)."""
+    app.state.modele, app.state.modele_etat = charger_modele()
+
+
 @asynccontextmanager
 async def cycle_de_vie(app: FastAPI):
     brancher_stockage(app)
+    brancher_modele(app)
     yield
 
 
 app = FastAPI(
     title="API FraudGuard",
-    version="0.2.0",
-    description="Contrat complet : docs/api.md. Modèle provisoire à base de règles (en attente de M5-03).",
+    version="0.3.0",
+    description="Contrat complet : docs/api.md. Modèle : LightGBM de M5 servi depuis MLflow, règles en secours.",
     lifespan=cycle_de_vie,
 )
 erreurs.installer(app)
 app.include_router(router_clients)
 
-# Dépendances remplaçables (M2-05 : Redis, M5-03 : modèle MLflow)
+# Dépendances remplaçables (M2-05 : Redis, M2-07 : modèle MLflow), branchées au démarrage
 app.state.cartes = EtatCartesMemoire()
 app.state.modele = ModeleRegles()
+app.state.modele_etat = {"source": "regles", "secours": False, "erreur": None}
 app.state.seuils = seuils_par_defaut()
 app.state.clients = ClientsMemoire()
 app.state.audit = AuditMemoire()
@@ -92,8 +100,11 @@ def journaliser(decision: dict, tx: Transaction, tenant_id: str) -> None:
 def health() -> dict:
     cartes = app.state.cartes
     redis = ("ok" if cartes.ping() else "indisponible") if hasattr(cartes, "ping") else "memoire"
-    return {"statut": "ok" if redis != "indisponible" else "degrade",
-            "dependances": {"modele": app.state.modele.version, "redis": redis}}
+    etat = getattr(app.state, "modele_etat", {"source": "regles", "secours": False})
+    degrade = redis == "indisponible" or etat["secours"]
+    return {"statut": "degrade" if degrade else "ok",
+            "dependances": {"modele": app.state.modele.version, "modele_source": etat["source"],
+                            "modele_secours": etat["secours"], "redis": redis}}
 
 
 @app.post("/score", response_model=ScoreResponse, tags=["décision"])
