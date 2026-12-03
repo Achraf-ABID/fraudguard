@@ -35,7 +35,7 @@ if not resultats:
 
 choix = st.selectbox(
     f"{len(resultats)} résultat(s)", resultats,
-    format_func=lambda c: f"n° {c['client_id']} · {c['nom_affiche']} · {c['ville']} · "
+    format_func=lambda c: f"n° {c['client_id']} · {c['nom_affiche'] or 'nom non renseigné'} · {c['ville'] or '—'} · "
                           f"{c['nb_cartes']} carte(s) · risque {ui.RISQUES.get(c['niveau_risque'], c['niveau_risque']).lower()}",
 )
 
@@ -62,7 +62,7 @@ except ApiError as e:
     st.stop()
 
 ident = fiche["identite"]
-nom = " ".join(x for x in (ident.get("prenom"), ident.get("nom")) if x) or "—"
+nom = " ".join(x for x in (ident.get("prenom"), ident.get("nom")) if x) or "Nom non renseigné"
 gauche, droite = st.columns([3, 2], gap="medium")
 with gauche, st.container(key="carte_fiche"):
     risque = fiche["niveau_risque"]
@@ -74,9 +74,10 @@ with gauche, st.container(key="carte_fiche"):
         + design.pastille(f"Risque {ui.RISQUES.get(risque, risque).lower()}", design.TEINTE_RISQUE.get(risque, "gris"))
         + '</div><div style="height:1rem"></div>'
         + design.infos([
-            ("map-marker", "Adresse", ident.get("adresse") or "masquée"),
-            ("id-badge", "Âge", ident.get("date_naissance") or fiche.get("tranche_age") or "—"),
-            ("user", "Métier", ident.get("metier") or "masqué"),
+            ("map-marker", "Adresse", ui.champ_identite(ident.get("adresse"), "adresse", s.role)),
+            ("id-badge", "Âge", ui.champ_identite(ident.get("date_naissance") or fiche.get("tranche_age"),
+                                                   "date_naissance", s.role)),
+            ("user", "Métier", ui.champ_identite(ident.get("metier"), "metier", s.role)),
             ("bell-ring", "Alertes ouvertes", str(fiche["alertes_ouvertes"])),
         ])
     )

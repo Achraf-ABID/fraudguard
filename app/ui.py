@@ -55,3 +55,19 @@ def carte_courte(card_id: str | None) -> str:
 
 def categorie(code: str | None) -> str:
     return CATEGORIES.get(code or "", code or "—")
+
+
+# Champs d'identité visibles par rôle (docs/api.md § 1.5). Sert seulement à choisir le bon mot quand
+# l'API renvoie null : « masqué » (le rôle n'y a pas droit) ou « non renseigné » (absent de la base).
+VISIBLE_PAR_ROLE = {
+    "nom": {"testeur", "analyste", "superviseur"},
+    "adresse": {"analyste", "superviseur"},
+    "date_naissance": {"testeur", "analyste", "superviseur"},
+    "metier": {"superviseur"},
+}
+
+
+def champ_identite(valeur, champ: str, role: str) -> str:
+    if valeur not in (None, ""):
+        return str(valeur)
+    return "non renseigné" if role in VISIBLE_PAR_ROLE.get(champ, set()) else "masqué"
