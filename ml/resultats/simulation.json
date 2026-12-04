@@ -1,0 +1,187 @@
+{
+  "version": "lightgbm-fraudguard@2",
+  "avant": [
+    0.004,
+    0.13
+  ],
+  "calibration": {
+    "bornes": [
+      0.0,
+      0.0001,
+      0.0003,
+      0.001,
+      0.002,
+      0.004,
+      0.007,
+      0.01,
+      0.02,
+      0.05,
+      0.1,
+      0.13,
+      0.2,
+      0.3,
+      0.5,
+      0.7,
+      0.85,
+      0.95,
+      0.99,
+      1.0
+    ],
+    "taux": [
+      1.7e-05,
+      0.00176,
+      0.004158,
+      0.004965,
+      0.020536,
+      0.034228,
+      0.036379,
+      0.061418,
+      0.107894,
+      0.205844,
+      0.237861,
+      0.326909,
+      0.369,
+      0.528235,
+      0.710619,
+      0.856925,
+      0.922692,
+      0.976893,
+      0.997705
+    ]
+  },
+  "calibration_rejeu": [
+    {
+      "mois": "2020-06",
+      "paiements": 30058,
+      "fraudes": 133,
+      "calibre": 131.124198,
+      "brut": 123.93217022978892
+    },
+    {
+      "mois": "2020-07",
+      "paiements": 85848,
+      "fraudes": 321,
+      "calibre": 306.11428500000005,
+      "brut": 285.4844577181152
+    },
+    {
+      "mois": "2020-08",
+      "paiements": 88759,
+      "fraudes": 415,
+      "calibre": 389.728638,
+      "brut": 366.34248772335167
+    },
+    {
+      "mois": "2020-09",
+      "paiements": 69533,
+      "fraudes": 340,
+      "calibre": 329.64024000000006,
+      "brut": 310.8793569521919
+    },
+    {
+      "mois": "2020-10",
+      "paiements": 69348,
+      "fraudes": 384,
+      "calibre": 369.522999,
+      "brut": 350.6823722856207
+    },
+    {
+      "mois": "2020-11",
+      "paiements": 72635,
+      "fraudes": 294,
+      "calibre": 296.067082,
+      "brut": 279.216821164716
+    },
+    {
+      "mois": "2020-12",
+      "paiements": 139538,
+      "fraudes": 258,
+      "calibre": 259.31603200000006,
+      "brut": 234.40653464245435
+    }
+  ],
+  "conclusion": "La simulation calibrée donne le bon sens du conseil 51% des jours en moyenne, contre 99% pour la méthode provisoire (alertes traitées seulement). Sur la période rejouée, elle attend 2,082 fraudes pour 2,145 réelles : la calibration est apprise sur la validation, où la fraude est plus fréquente ; ml.seuils la réapprend chaque nuit avec le modèle.",
+  "controle": {
+    "methodes": [
+      "réel (vérité complète)",
+      "score calibré (M5-09)",
+      "score brut",
+      "alertes traitées seulement"
+    ],
+    "jours": 194,
+    "paires": {
+      "ancien réglage de l'API (0,50 / 0,85)": {
+        "ecart_reel_total": 51819.57,
+        "score calibré (M5-09)": {
+          "ecart_simule_total": 59101.86,
+          "bon_sens": 0.5361,
+          "erreur_mediane": 241.52
+        },
+        "score brut": {
+          "ecart_simule_total": 24056.45,
+          "bon_sens": 0.6186,
+          "erreur_mediane": 113.68
+        },
+        "alertes traitées seulement": {
+          "ecart_simule_total": 51819.56,
+          "bon_sens": 1.0,
+          "erreur_mediane": 0.0
+        }
+      },
+      "plus strict (0,002 / 0,10)": {
+        "ecart_reel_total": 991.78,
+        "score calibré (M5-09)": {
+          "ecart_simule_total": 727.36,
+          "bon_sens": 0.6477,
+          "erreur_mediane": 17.3
+        },
+        "score brut": {
+          "ecart_simule_total": 4119.16,
+          "bon_sens": 0.892,
+          "erreur_mediane": 2.68
+        },
+        "alertes traitées seulement": {
+          "ecart_simule_total": 4066.36,
+          "bon_sens": 0.9489,
+          "erreur_mediane": 0.0
+        }
+      },
+      "plus souple (0,01 / 0,20)": {
+        "ecart_reel_total": 1307.4,
+        "score calibré (M5-09)": {
+          "ecart_simule_total": 2713.01,
+          "bon_sens": 0.4598,
+          "erreur_mediane": 26.8
+        },
+        "score brut": {
+          "ecart_simule_total": -2950.69,
+          "bon_sens": 0.8506,
+          "erreur_mediane": 5.77
+        },
+        "alertes traitées seulement": {
+          "ecart_simule_total": 1307.4,
+          "bon_sens": 1.0,
+          "erreur_mediane": 0.0
+        }
+      },
+      "beaucoup plus souple (0,05 / 0,50)": {
+        "ecart_reel_total": 10530.53,
+        "score calibré (M5-09)": {
+          "ecart_simule_total": 15198.93,
+          "bon_sens": 0.4041,
+          "erreur_mediane": 100.97
+        },
+        "score brut": {
+          "ecart_simule_total": -1930.06,
+          "bon_sens": 0.6114,
+          "erreur_mediane": 36.64
+        },
+        "alertes traitées seulement": {
+          "ecart_simule_total": 10530.53,
+          "bon_sens": 1.0,
+          "erreur_mediane": 0.0
+        }
+      }
+    }
+  }
+}
