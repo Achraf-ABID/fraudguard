@@ -100,7 +100,7 @@
       "brut": 234.40653464245435
     }
   ],
-  "conclusion": "Quand aucune alerte n'est encore traitée (le cas normal pour des paiements de moins de 24 h), la simulation M5-09 donne le bon sens 56% des semaines, contre 55% pour le calcul provisoire et 70% pour le score brut ; avec la moitié des alertes traitées : 64% contre 78%. Quand toutes les alertes sont traitées, les méthodes se rejoignent : avec les seuils recommandés, presque toutes les fraudes déclenchent une alerte. La calibration attend 2,082 fraudes pour 2,145 réelles sur la période rejouée ; ml.seuils la réapprend chaque nuit avec le modèle.",
+  "conclusion": "Sans aucune alerte traitée (le cas normal pour des paiements de moins de 24 h), la simulation M5-09 annonce le bon sens de l'écart de coût pour 4 réglages sur 4, le score brut pour 2, le calcul provisoire pour 1. Exemple : revenir à « ancien réglage de l'API (0,50 / 0,85) » coûterait en réalité +51 820 $ sur la période ; M5-09 l'estime à +59 102 $, le calcul provisoire à -16 536 $ (il ne voit pas les fraudes parmi les paiements acceptés et conseillerait donc ce retour). Le score brut sous-estime le nombre de fraudes (1,951 pour 2,145 réelles) ; la calibration en attend 2,082. Plus les alertes sont traitées, plus toutes les méthodes se rapprochent de la réalité.",
   "controle": {
     "jours": 194,
     "semaines": 28,
@@ -116,64 +116,100 @@
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": 59101.86,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.1405,
+              "bon_sens_semaines": 0.8571
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 727.36,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 0.2666,
+              "bon_sens_semaines": 0.5714
             },
             "plus souple (0,01 / 0,20)": {
               "simule": 2713.01,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": true,
+              "erreur_relative": 1.0751,
+              "bon_sens_semaines": 0.2857
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": 15198.93,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.4433,
+              "bon_sens_semaines": 0.5357
             }
           },
-          "bon_sens_semaines": 0.5625
+          "bons_totaux": 4
         },
         "vérité connue + score brut": {
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": 24056.45,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.5358,
+              "bon_sens_semaines": 0.8571
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 4119.16,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 3.1533,
+              "bon_sens_semaines": 0.8214
             },
             "plus souple (0,01 / 0,20)": {
               "simule": -2950.69,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 3.2569,
+              "bon_sens_semaines": 0.7857
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": -1930.06,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": false,
+              "erreur_relative": 1.1833,
+              "bon_sens_semaines": 0.3214
             }
           },
-          "bon_sens_semaines": 0.6964
+          "bons_totaux": 2
         },
         "provisoire : vérité connue, aucune fraude ailleurs": {
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": -16536.0,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": false,
+              "erreur_relative": 1.3191,
+              "bon_sens_semaines": 0.1429
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 4876.0,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 3.9164,
+              "bon_sens_semaines": 0.8214
             },
             "plus souple (0,01 / 0,20)": {
               "simule": -4588.0,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 4.5093,
+              "bon_sens_semaines": 0.7857
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": -10412.0,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": false,
+              "erreur_relative": 1.9887,
+              "bon_sens_semaines": 0.4643
             }
           },
-          "bon_sens_semaines": 0.5536
+          "bons_totaux": 1
         }
       },
       "la moitié traitée": {
@@ -181,64 +217,100 @@
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": 56633.61,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0929,
+              "bon_sens_semaines": 0.8571
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 650.53,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 0.3441,
+              "bon_sens_semaines": 0.5357
             },
             "plus souple (0,01 / 0,20)": {
               "simule": -26.12,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 1.02,
+              "bon_sens_semaines": 0.6071
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": 11227.52,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0662,
+              "bon_sens_semaines": 0.5714
             }
           },
-          "bon_sens_semaines": 0.6429
+          "bons_totaux": 3
         },
         "vérité connue + score brut": {
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": 38463.2,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.2577,
+              "bon_sens_semaines": 0.9286
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 3932.9,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 2.9655,
+              "bon_sens_semaines": 0.8214
             },
             "plus souple (0,01 / 0,20)": {
               "simule": -2961.94,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 3.2655,
+              "bon_sens_semaines": 0.8214
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": 2857.16,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.7287,
+              "bon_sens_semaines": 0.8571
             }
           },
-          "bon_sens_semaines": 0.8571
+          "bons_totaux": 3
         },
         "provisoire : vérité connue, aucune fraude ailleurs": {
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": 17490.2,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.6625,
+              "bon_sens_semaines": 0.7857
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 4587.44,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 3.6255,
+              "bon_sens_semaines": 0.8214
             },
             "plus souple (0,01 / 0,20)": {
               "simule": -3761.34,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 3.877,
+              "bon_sens_semaines": 0.8214
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": -1210.79,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": false,
+              "erreur_relative": 1.115,
+              "bon_sens_semaines": 0.6786
             }
           },
-          "bon_sens_semaines": 0.7768
+          "bons_totaux": 2
         }
       },
       "toutes traitées": {
@@ -246,64 +318,100 @@
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": 51819.4,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 436.59,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 0.5598,
+              "bon_sens_semaines": 0.6071
             },
             "plus souple (0,01 / 0,20)": {
               "simule": 1307.39,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": 10530.51,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             }
           },
-          "bon_sens_semaines": 0.9018
+          "bons_totaux": 4
         },
         "vérité connue + score brut": {
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": 51819.49,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 3563.5,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 2.593,
+              "bon_sens_semaines": 0.7857
             },
             "plus souple (0,01 / 0,20)": {
               "simule": 1307.41,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": 10530.53,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             }
           },
-          "bon_sens_semaines": 0.9464
+          "bons_totaux": 4
         },
         "provisoire : vérité connue, aucune fraude ailleurs": {
           "reglages": {
             "ancien réglage de l'API (0,50 / 0,85)": {
               "simule": 51819.56,
-              "reel": 51819.57
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             },
             "plus strict (0,002 / 0,10)": {
               "simule": 4066.36,
-              "reel": 991.78
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 3.1001,
+              "bon_sens_semaines": 0.8214
             },
             "plus souple (0,01 / 0,20)": {
               "simule": 1307.4,
-              "reel": 1307.4
+              "reel": 1307.4,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             },
             "beaucoup plus souple (0,05 / 0,50)": {
               "simule": 10530.53,
-              "reel": 10530.53
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
             }
           },
-          "bon_sens_semaines": 0.9554
+          "bons_totaux": 4
         }
       }
     }
