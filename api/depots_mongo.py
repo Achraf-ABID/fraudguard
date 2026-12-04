@@ -97,3 +97,13 @@ class Mongo:
             return FAIT, doc
         actuelle = self.alerte(tenant_id, alert_id)
         return (DEJA_FAIT, actuelle) if actuelle else None
+
+    def alertes_par_cartes(self, tenant_id, card_ids) -> list[dict]:
+        return list(self.alerts.find({"tenant_id": tenant_id, "card_id": {"$in": list(card_ids)}},
+                                     {"_id": 0}).sort("cree_le", 1))
+
+    def effacer_commentaires(self, tenant_id, card_ids) -> int:
+        resultat = self.alerts.update_many(
+            {"tenant_id": tenant_id, "card_id": {"$in": list(card_ids)}, "commentaire": {"$nin": [None, ""]}},
+            {"$set": {"commentaire": None}})
+        return resultat.modified_count

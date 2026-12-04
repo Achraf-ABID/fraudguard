@@ -120,3 +120,30 @@ def test_lister_l_audit(pg):
     assert pg.lister("banque-demo", client_id=1)[0]["motif"] == "ALERTE-1"
     assert pg.lister("banque-demo", depuis="2999-01-01") == []
     assert len(pg.lister("banque-demo", jusqua="2999-01-01")) == 2
+
+
+def test_rgpd_demande_d_acces(pg):
+    n = pg.demande_rgpd("banque-demo", 2, "acces")
+    with pg.pool.connection() as conn:
+        ligne = conn.execute("SELECT tenant_id, client_id, type, statut, traitee_le IS NOT NULL AS faite "
+                             "FROM rgpd_demandes WHERE demande_id = %s", (n,)).fetchone()
+    assert ligne == {"tenant_id": "banque-demo", "client_id": 2, "type": "acces", "statut": "traitee", "faite": True}
+
+
+def test_rgpd_effacement_atomique(pg):
+    assert pg.effacer_client("autre", 1) is None  # client d'une autre banque : rien
+    with pg.pool.connection() as conn:
+        conn.execute("INSERT INTO cartes (card_id, client_id, tenant_id, derniers_4) VALUES ('c2', 1, 'banque-demo', "
+                     "'5555')")
+        audit_avant = conn.execute("SELECT count(*) AS n FROM audit_log WHERE client_id = 1").fetchone()["n"]
+    demande, cartes = pg.effacer_client("banque-demo", 1)
+    assert sorted(cartes) == ["c1", "c2"]
+    assert pg.client("banque-demo", 1) is None and pg.carte("banque-demo", "c1") is None
+    assert pg.rechercher("banque-demo", "jennifer") == []
+    with pg.pool.connection() as conn:
+        demande_ligne = conn.execute("SELECT type, statut, client_id FROM rgpd_demandes WHERE demande_id = %s",
+                                     (demande,)).fetchone()
+        audit_apres = conn.execute("SELECT count(*) AS n FROM audit_log WHERE client_id = 1").fetchone()["n"]
+    assert demande_ligne == {"type": "effacement", "statut": "traitee", "client_id": 1}
+    assert audit_apres == audit_avant  # l'audit est conservé
+    assert pg.effacer_client("banque-demo", 1) is None

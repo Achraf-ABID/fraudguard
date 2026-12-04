@@ -99,6 +99,32 @@ class Postgres:
         carte = self.carte(tenant_id, card_id)
         return (DEJA_FAIT, carte) if carte else None
 
+    def demande_rgpd(self, tenant_id: str, client_id: int, type_: str) -> int:
+        with self.pool.connection() as conn:
+            return conn.execute(
+                "INSERT INTO rgpd_demandes (tenant_id, client_id, type, statut, traitee_le) "
+                "VALUES (%s, %s, %s, 'traitee', now()) RETURNING demande_id", (tenant_id, client_id, type_),
+            ).fetchone()["demande_id"]
+
+    def effacer_client(self, tenant_id: str, client_id: int):
+        """Une seule transaction : si une étape échoue, rien n'est effacé et la demande n'existe pas."""
+        with self.pool.connection() as conn, conn.transaction():
+            existe = conn.execute("SELECT 1 FROM clients WHERE tenant_id = %s AND client_id = %s FOR UPDATE",
+                                  (tenant_id, client_id)).fetchone()
+            if not existe:
+                return None
+            demande = conn.execute(
+                "INSERT INTO rgpd_demandes (tenant_id, client_id, type, statut) "
+                "VALUES (%s, %s, 'effacement', 'en_cours') RETURNING demande_id", (tenant_id, client_id),
+            ).fetchone()["demande_id"]
+            cartes = [r["card_id"] for r in conn.execute(
+                "SELECT card_id FROM cartes WHERE tenant_id = %s AND client_id = %s ORDER BY card_id",
+                (tenant_id, client_id))]
+            conn.execute("DELETE FROM clients WHERE tenant_id = %s AND client_id = %s", (tenant_id, client_id))
+            conn.execute("UPDATE rgpd_demandes SET statut = 'traitee', traitee_le = now() WHERE demande_id = %s",
+                         (demande,))
+        return demande, cartes
+
     # JournalAudit
     def tracer(self, tenant_id, utilisateur, role, action, client_id=None, motif=None, objet=None,
                objet_id=None, ip=None) -> None:

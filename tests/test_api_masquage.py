@@ -107,7 +107,7 @@ def test_les_routes_sont_bien_listees():
     assert ("GET", "/clients/{client_id}") in routes() and ("POST", "/upload") in routes()
 
 
-@pytest.mark.parametrize("methode,chemin", routes("/clients", "/cards", "/upload"))
+@pytest.mark.parametrize("methode,chemin", routes("/clients", "/cards", "/upload", "/rgpd"))
 def test_admin_403_sur_toute_route_de_donnees_client(methode, chemin):
     url = chemin.format(client_id=102, card_id="carte-a")
     r = appel(methode, url, "admin", params={"q": "lyon"})

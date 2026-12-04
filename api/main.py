@@ -29,6 +29,7 @@ from api.modele_service import charger_modele
 from api.regles import ModeleRegles
 from api.routes_clients import router as router_clients
 from api.routes_operations import router as router_operations
+from api.routes_rgpd import router as router_rgpd
 from api.schemas import ScoreResponse, Transaction
 
 log = logging.getLogger("fraudguard.api")
@@ -77,6 +78,7 @@ app = FastAPI(
 erreurs.installer(app)
 app.include_router(router_clients)
 app.include_router(router_operations)
+app.include_router(router_rgpd)
 
 # Dépendances remplaçables (M2-05 : Redis, M2-07 : modèle MLflow), branchées au démarrage
 app.state.cartes = EtatCartesMemoire()

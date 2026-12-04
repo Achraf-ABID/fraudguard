@@ -160,5 +160,9 @@ class EtatCartesMemoire:
             n += 1
         return n
 
+    def effacer_carte(self, tenant_id: str, card_id: str) -> int:
+        n = int(self._fiches.pop((tenant_id, card_id), None) is not None)
+        return n + int(self._tx.pop((tenant_id, card_id), None) is not None)
+
     def profil(self, tenant_id: str, card_id: str) -> dict | None:
         return profil_affiche(self._fiches.get((tenant_id, card_id)), self._entrees(tenant_id, card_id))

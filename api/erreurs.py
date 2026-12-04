@@ -29,7 +29,7 @@ CODES = {
 log = logging.getLogger("fraudguard.api")
 
 # Réponses qui peuvent contenir des données client : jamais gardées en cache (navigateur, proxy).
-CHEMINS_SENSIBLES = ("/clients", "/cards", "/upload")
+CHEMINS_SENSIBLES = ("/clients", "/cards", "/upload", "/rgpd", "/graph", "/audit")
 
 
 def _reponse(status: int, message: str, headers: dict | None = None) -> JSONResponse:

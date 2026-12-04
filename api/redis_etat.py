@@ -155,6 +155,10 @@ class EtatCartesRedis:
         fiche = {_texte(k): _texte(v) for k, v in fiche.items()} or None
         return profil_affiche(fiche, [(int(s), _texte(m)) for m, s in entrees])
 
+    def effacer_carte(self, tenant_id: str, card_id: str) -> int:
+        """RGPD : fiche et historique de la carte (Debezium supprime aussi la fiche, M1-07)."""
+        return int(self._executer(lambda: self.r.delete(cle_carte(tenant_id, card_id), cle_tx(tenant_id, card_id))))
+
     # Seuils de la banque (docs/redis_keys.md, clé 5) ---------------------------------------
     def seuils(self, tenant_id: str) -> dict | None:
         brut = self._executer(lambda: self.r.hgetall(cle_seuils(tenant_id)))

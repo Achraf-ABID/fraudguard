@@ -292,14 +292,36 @@ Paramètres : `utilisateur`, `action`, `client_id`, `depuis`, `jusqua` (dates IS
 Chaque ligne : `audit_id`, `utilisateur`, `role`, `action`, `objet`, `objet_id`, `client_id`, `motif`, `ip`, `fait_le`. Lire l'audit crée une ligne (`lecture_audit`).
 
 ### 14. `POST /rgpd/{client_id}/export` — droit d'accès
-Crée une demande (`rgpd_demandes`, type `acces`) et renvoie **toutes** les données du client en JSON : identité déchiffrée, cartes, transactions, alertes. En-tête `Content-Disposition: attachment; filename="rgpd-102.json"`.
+Superviseur. Crée une demande (`rgpd_demandes`, type `acces`, traitée) et renvoie **toutes** les données du client
+en JSON, **en clair** (c'est sa propre demande) : identité déchiffrée, cartes, transactions (journal des décisions),
+alertes (tous statuts). En-têtes `Content-Disposition: attachment; filename="rgpd-102.json"` et `Cache-Control: no-store`.
+```json
+{ "demande_id": 16, "genere_le": "…", "banque": "banque-demo",
+  "client": { "client_id": 102, "prenom": "…", "nom": "…", "adresse": "…", "date_naissance": "…", "metier": "…", "ville": "…", "tranche_age": "…" },
+  "cartes": [ { "card_id": "…", "numero": "**** 1234", "statut": "active" } ],
+  "transactions": [ { "transaction_id": "…", "card_id": "…", "event_time": 0, "amount": 0, "category": "…", "merchant": "…", "decision": "…", "score": 0, "model_version": "…" } ],
+  "alertes": [ <alerte du § 9> ], "conservation": "…" }
+```
+Audit : `export_rgpd`. `404` pour un client d'une autre banque.
 
 ### 15. `POST /rgpd/{client_id}/erase` — droit à l'effacement
-Corps : `{ "motif": "Demande écrite du 30/11/2026" }`. Réponse `202` :
+Superviseur. Corps : `{ "motif": "Demande écrite du 30/11/2026" }` (obligatoire : `400` sinon). Réponse `202` :
 ```json
-{ "demande_id": 17, "statut": "traitee", "effets": { "identite_supprimee": true, "cartes_dissociees": 2 }, "conservation_legale": "transactions conservées anonymisées (obligation légale)" }
+{ "demande_id": 17, "statut": "traitee",
+  "effets": { "identite_supprimee": true, "cartes_dissociees": 2, "cles_redis_supprimees": 4, "commentaires_effaces": 1, "graphe": true },
+  "conservation_legale": "transactions conservées anonymisées (obligation légale)" }
 ```
-Effet : suppression du client et de la correspondance `card_id → client` ; les données restantes (S3, MongoDB, Neo4j) deviennent anonymes. L'audit est conservé.
+Ordre (`api/routes_rgpd.py`) :
+1. ligne d'audit `effacement_rgpd` (si l'audit est en panne : `503`, rien n'est effacé) ;
+2. **PostgreSQL, en une transaction** : demande `effacement` + suppression du client et de ses cartes. Après cette
+   étape, plus rien ne relie un `card_id` (pseudonyme) à une personne ;
+3. copies, chacune indépendante : Redis (fiche et historique des cartes), MongoDB (commentaires libres des analystes,
+   qui peuvent nommer le client), Neo4j (nœud `Client`). Une copie en panne n'annule pas l'effacement : elle est listée
+   dans `a_reprendre` (ex. `["neo4j"]`) ; l'export du graphe de la nuit la nettoie aussi.
+
+Restent, **anonymes** : transactions, décisions et alertes (obligation légale), rattachées à un `card_id` qui ne
+correspond plus à personne ; S3 (Silver, Gold) ne contient que des `card_id`. L'audit est conservé.
+Un second effacement du même client renvoie `404`.
 
 ### 16. `GET /config/thresholds` — lire les seuils
 ```json
