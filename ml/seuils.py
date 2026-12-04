@@ -27,11 +27,16 @@ import argparse
 import json
 import os
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from ml.metrics import (  # coût à trois zones, partagé avec la page Importer (M5-07)
+    COUTS,
+    Couts,
+)
 
 DOSSIER_RESULTATS = Path(__file__).resolve().parent / "resultats"
 # Seuils possibles : au millième sous 0,01 (le modèle sépare très bien, l'optimum peut être très bas), puis au centième
@@ -39,15 +44,6 @@ GRILLE = np.round(np.r_[np.arange(0.001, 0.01, 0.001), np.arange(0.01, 1.0001, 0
 SEUILS_API = (0.50, 0.85)  # réglage actuel de l'API (api/decision.py) = référence de H4
 
 
-@dataclass(frozen=True)
-class Couts:
-    gene_3ds: float = 5.0  # client légitime dérangé par un 3-D Secure (le « faux positif » du Livrable 1)
-    alerte: float = 3.0  # traitement de toute alerte (3ds ou refus)
-    efficacite_3ds: float = 0.90  # part des fraudes stoppées par le 3-D Secure (HYPOTHÈSE)
-    refus_legitime: float = 25.0  # vente perdue + client mécontent (HYPOTHÈSE)
-
-
-COUTS = Couts()
 
 
 def _suffixe(v: np.ndarray) -> np.ndarray:

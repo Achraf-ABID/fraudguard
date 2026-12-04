@@ -75,13 +75,29 @@ complementaires = [
     ("part_montant_intercepte", "chart-pie", "Part du montant fraudé arrêtée", ui.pourcentage, "menthe"),
     ("taux_alertes", "bell-ring", "Taux d'alertes", lambda v: ui.pourcentage(v, 2), "peche"),
     ("taux_faux_positifs", "exclamation", "Taux de faux positifs", lambda v: ui.pourcentage(v, 2), "rose"),
-    ("cout_total", "coins", "Coût total estimé", ui.montant, "ciel"),
+    ("cout_trois_zones", "coins", "Coût estimé", ui.montant, "ciel"),
 ]
-aides = {"cout_total": "fraudes manquées + faux positifs + temps d'analyse"}
+aides = {"cout_trois_zones": "fraudes laissées passer + clients dérangés + temps d'analyse (M5-05)"}
+if m.get("cout_trois_zones") is None:  # ancienne réponse de l'API : coût sans distinguer 3DS et refus
+    complementaires[-1] = ("cout_total", "coins", "Coût total estimé", ui.montant, "ciel")
+    aides = {"cout_total": "fraudes manquées + faux positifs + temps d'analyse"}
 cartes = [design.kpi(icone, libelle, formater(m[cle]), aides.get(cle, ""), teinte)
           for cle, icone, libelle, formater, teinte in complementaires if m.get(cle) is not None]
 if cartes:
     design.grille(*cartes)
+par_decision = m.get("par_decision")
+if par_decision:
+    # Où sont passées les fraudes : le 3-D Secure en arrête la plupart, le refus toutes (M5-07)
+    libelles = {"accepter": "Accepté", "3ds": "3-D Secure", "refuser": "Refusé"}
+    with st.container(key="carte_par_decision"):
+        design.titre_carte("route", "Fraudes et paiements normaux par décision")
+        st.table(pd.DataFrame(
+            {"Fraudes": [v["fraudes"] for v in par_decision.values()],
+             "Montant fraudé": [ui.montant(v["montant_fraude"]) for v in par_decision.values()],
+             "Paiements normaux": [v["legitimes"] for v in par_decision.values()]},
+            index=[libelles.get(k, k) for k in par_decision],
+        ))
+        st.caption("Une alerte = 3-D Secure ou refus. Les fraudes acceptées sont le montant perdu.")
 mc = m["matrice_confusion"]
 with st.container(key="carte_matrice"):
     design.titre_carte("chart-pie", "Matrice de confusion")

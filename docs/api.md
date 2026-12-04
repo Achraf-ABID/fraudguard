@@ -269,11 +269,28 @@ Erreurs : `404` (inconnue ou autre banque), `409` si l'alerte est déjà traité
   "decisions": { "accepter": 962, "3ds": 31, "refuser": 7 },
   "metriques": {
     "matrice_confusion": { "vp": 5, "fp": 33, "fn": 1, "vn": 961 },
-    "precision": 0.13, "rappel": 0.83, "montant_intercepte": 2481.6
+    "precision": 0.13, "rappel": 0.83, "montant_intercepte": 2481.6,
+    "part_montant_intercepte": 0.97, "taux_alertes": 0.038, "taux_faux_positifs": 0.033, "cout_total": 455.4,
+    "montant_fraude": 2560.0,
+    "par_decision": {
+      "accepter": { "fraudes": 1, "legitimes": 961, "montant_fraude": 78.4 },
+      "3ds":      { "fraudes": 2, "legitimes": 29,  "montant_fraude": 1120.0 },
+      "refuser":  { "fraudes": 3, "legitimes": 4,   "montant_fraude": 1361.6 }
+    },
+    "cout_trois_zones": 519.4
   }
 }
 ```
-`metriques` vaut `null` si la colonne `is_fraud` est absente. Fonctions de calcul fournies par M5 (M5-07).
+`metriques` vaut `null` si la colonne `is_fraud` est absente. Calcul : `ml.metrics.metriques_decisions()` (M5-07).
+Une **alerte** = `3ds` ou `refuser` ; `montant_intercepte` = montant des fraudes alertées. `cout_total` est la formule
+du Livrable 1 (fraudes manquées + 5 × faux positifs + 3 × alertes, celle du Data Lake) ; `cout_trois_zones` est le coût
+de M5-05, qui distingue le 3-D Secure (arrête 90 % des fraudes) du refus (`docs/hypotheses.md`).
+
+Les paiements sont décidés **dans l'ordre chronologique**, avec les mêmes features et le même modèle que `/score` ;
+l'historique de chaque carte se construit au fil du fichier. Le modèle de M5 note tout le fichier d'un coup
+(`scores_lot`, mêmes scores que paiement par paiement) : 100 000 lignes en environ une minute. La tranche d'âge vient de `dob` (calculée en mémoire, jamais stockée)
+et les taux de fraude des commerçants et catégories des tables du batch Gold (Redis, clés 3 et 4). Écart avec le
+flux réel mesuré dans `ml/resultats/import.md` (`python -m ml.verifier_import`).
 
 ### 12. `GET /graph/{id}` — réseau autour d'un client ou d'un marchand
 Identifiants de nœuds : `client:<client_id>` et `marchand:<id>`. Paramètres : `type` (`client` ou `marchand`), `profondeur` (1 ou 2, défaut 1), `limit` (défaut 100 nœuds).

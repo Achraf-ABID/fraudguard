@@ -165,6 +165,16 @@ def profil_carte(request: Request, user: Testeur, card_id: str) -> dict:
 
 # --- Import de fichier -----------------------------------------------------------
 
+def taux_du_batch(cartes, tenant_id: str) -> dict | None:
+    """Taux de fraude des commerçants et catégories (Redis, clés 3 et 4) ; None si indisponibles."""
+    if not hasattr(cartes, "lire_taux"):
+        return None
+    try:
+        return {t: cartes.lire_taux(tenant_id, t) for t in ("commercant", "categorie")}
+    except EtatIndisponible:
+        return None  # l'import reste possible : le modèle prend alors son a priori
+
+
 @router.post("/upload", tags=["décision"])
 async def upload(request: Request, user: Testeur,
                  fichier: Annotated[UploadFile, File(description="CSV au format Sparkov, 20 Mo au plus")]) -> dict:
@@ -175,7 +185,8 @@ async def upload(request: Request, user: Testeur,
         from api.routes_operations import seuils_actuels
 
         seuils = {k: seuils_actuels(request, user.tenant_id)[k] for k in ("seuil_3ds", "seuil_refus")}
-        resultat = importer(contenu, user.tenant_id, request.app.state.modele, seuils)
+        resultat = importer(contenu, user.tenant_id, request.app.state.modele, seuils,
+                            taux=taux_du_batch(request.app.state.cartes, user.tenant_id))
     except FichierRefuse as exc:
         raise HTTPException(422, str(exc)) from exc
     audit.tracer(request, user, "import_fichier", objet_id=fichier.filename)

@@ -175,6 +175,20 @@ class ModeleFraudGuard:
             taux_categorie=profil.get("taux_fraude_categorie"),
         )
 
+    def scores_lot(self, valeurs: list[dict]) -> np.ndarray:
+        """Scores de plusieurs paiements d'un coup, identiques à ceux d'`evaluer()` (sans les raisons).
+
+        Pour POST /upload (M5-07) : une seule conversion pandas pour tout le fichier au lieu d'une par paiement.
+        """
+        if not valeurs:
+            return np.zeros(0)
+        x = matrice(valeurs)
+        score = self.booster.predict(x)
+        if self.utiliser_anomalie:
+            anomalie = self.anomalie.score(x)
+            score = np.where(anomalie >= self.anomalie.seuil, np.maximum(score, self.score_anomalie), score)
+        return np.round(score, 4)
+
     def evaluer(self, tx, profil: dict | None) -> tuple[float, list[dict]]:
         valeurs = self.features(tx, profil)
         x = matrice([valeurs])

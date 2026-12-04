@@ -270,3 +270,10 @@ def test_le_modele_recoit_historique_et_features():
         {**t.model_dump(), "event_time": pd.Timestamp(t.event_time, unit="ms")}, tranche_age="50-59",
         taux_commercant=0.03, taux_categorie=None)
     assert recalcul == dernier["features"]
+
+
+def test_lire_taux_toute_la_table():
+    etat = EtatCartesRedis(fakeredis.FakeRedis())
+    etat.definir_taux("banque-demo", "commercant", {"m1": 0.01, "m2": 0.25})
+    assert etat.lire_taux("banque-demo", "commercant") == {"m1": 0.01, "m2": 0.25}
+    assert etat.lire_taux("banque-demo", "categorie") == {}

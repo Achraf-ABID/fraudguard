@@ -13,16 +13,43 @@ Coût total (fiche M5, Sprint 2) :
 Les montants Sparkov sont en dollars, les coûts unitaires en euros : on les additionne
 tels quels (1 $ ≈ 1 € pour un POC), ce qui est documenté dans docs/hypotheses.md.
 
+Coût à trois zones (M5-05, celui qui a servi à choisir les seuils) : il distingue le 3-D Secure du refus,
+voir `Couts` ci-dessous. `metriques_decisions()` (M5-07, page Importer) le renvoie dans `cout_trois_zones`,
+avec le détail des fraudes et des paiements légitimes par décision.
+
 Seule dépendance : numpy.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 COUT_FAUX_POSITIF = 5.0  # client légitime bloqué ou dérangé à tort
 COUT_ALERTE = 3.0  # temps d'analyste par alerte traitée
+DECISIONS = ("accepter", "3ds", "refuser")
 DECISIONS_ALERTE = frozenset({"3ds", "refuser"})
+
+
+@dataclass(frozen=True)
+class Couts:
+    """Coût d'une décision à trois zones (M5-05, docs/hypotheses.md).
+
+    | Décision  | Paiement légitime        | Fraude                                |
+    |-----------|--------------------------|---------------------------------------|
+    | accepter  | 0                        | montant perdu                         |
+    | 3ds       | gene_3ds + alerte        | alerte + (1 - efficacite_3ds) × montant |
+    | refuser   | refus_legitime + alerte  | alerte                                |
+    """
+
+    gene_3ds: float = 5.0  # client légitime dérangé par un 3-D Secure (le « faux positif » du Livrable 1)
+    alerte: float = 3.0  # traitement de toute alerte (3ds ou refus)
+    efficacite_3ds: float = 0.90  # part des fraudes stoppées par le 3-D Secure (HYPOTHÈSE)
+    refus_legitime: float = 25.0  # vente perdue + client mécontent (HYPOTHÈSE)
+
+
+COUTS = Couts()
 
 
 def _tableaux(y, alerte, montants=None):
@@ -78,6 +105,53 @@ def metriques(y, alerte, montants) -> dict:
         "taux_faux_positifs": round(_ratio(mc["fp"], len(y)), 5),
         "cout_total": cout_total(y, alerte, m),
     }
+
+
+def _decisions(decisions, n: int) -> np.ndarray:
+    d = np.asarray(decisions, dtype=object)
+    if d.shape != (n,):
+        raise ValueError("decisions doit avoir la même longueur que y")
+    inconnues = set(d.tolist()) - set(DECISIONS)
+    if inconnues:
+        raise ValueError(f"décision inconnue : {sorted(map(str, inconnues))}")
+    return d
+
+
+def cout_trois_zones(y, decisions, montants, couts: Couts = COUTS) -> float:
+    """Coût de M5-05 : le 3-D Secure arrête `efficacite_3ds` des fraudes, un refus à tort coûte plus cher."""
+    y, _, m = _tableaux(y, np.zeros(len(np.asarray(y)), dtype=bool), montants)
+    d = _decisions(decisions, len(y))
+    acc, tds, ref = (d == "accepter"), (d == "3ds"), (d == "refuser")
+    cout = (m[acc & y].sum()
+            + (tds & ~y).sum() * (couts.gene_3ds + couts.alerte)
+            + (tds & y).sum() * couts.alerte + (1 - couts.efficacite_3ds) * m[tds & y].sum()
+            + (ref & ~y).sum() * (couts.refus_legitime + couts.alerte)
+            + (ref & y).sum() * couts.alerte)
+    return round(float(cout), 2)
+
+
+def metriques_decisions(y, decisions, montants, couts: Couts = COUTS) -> dict:
+    """Métriques de la page Importer (POST /upload, M5-07) à partir des décisions accepter / 3ds / refuser.
+
+    Même format que `metriques()` (une alerte = 3ds ou refuser), plus :
+    - `par_decision` : pour chaque décision, nombre de fraudes, de paiements légitimes et montant fraudé ;
+    - `montant_fraude` : montant total des fraudes du fichier ;
+    - `cout_trois_zones` : le coût qui a servi à choisir les seuils (M5-05).
+    """
+    y, _, m = _tableaux(y, np.zeros(len(np.asarray(y)), dtype=bool), montants)
+    d = _decisions(decisions, len(y))
+    sortie = metriques(y, alertes_depuis_decisions(d), m)
+    sortie["montant_fraude"] = round(float(m[y].sum()), 2)
+    sortie["par_decision"] = {
+        nom: {
+            "fraudes": int((y & (d == nom)).sum()),
+            "legitimes": int((~y & (d == nom)).sum()),
+            "montant_fraude": round(float(m[y & (d == nom)].sum()), 2),
+        }
+        for nom in DECISIONS
+    }
+    sortie["cout_trois_zones"] = cout_trois_zones(y, d, m, couts)
+    return sortie
 
 
 def pr_auc(y, score) -> float:
