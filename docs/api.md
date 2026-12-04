@@ -68,13 +68,17 @@ Si la ligne ne peut pas être écrite, la consultation est refusée (**503**) : 
 | `lecture_fiche` | `client` | `GET /clients/{id}` |
 | `lecture_fiche` | `transactions` | `GET /clients/{id}/transactions` |
 | `lecture_carte` | `carte` | `GET /cards/{id}/profile` |
+| `lecture_reseau` | `reseau` (`client:102`, `marchand:…`) | `GET /graph/{id}` |
+| `lecture_audit` | `audit` | `GET /audit` |
 | `import_fichier` | `fichier` (nom du fichier) | `POST /upload` |
 | `blocage_carte` | `carte` | `POST /cards/{id}/block` |
-| `traitement_alerte` | `alerte` | `PATCH /alerts/{id}` |
-| `modification_seuils` | `seuils` | `PUT /config/thresholds` |
+| `traitement_alerte` | `alerte` (motif = nouveau statut) | `PATCH /alerts/{id}` |
+| `modification_seuils` | `seuils` (`0.45/0.9`, motif = anciens seuils) | `PUT /config/thresholds` |
 | `export_rgpd`, `effacement_rgpd` | `client` | `POST /rgpd/{client_id}/…` |
 
-- Pas de ligne pour un refus (400 motif manquant, 403, 404) ni pour les agrégats sans donnée client (`/stats/today`).
+- Pas de ligne pour un refus (400 motif manquant, 403, 404, 409) ni pour ce qui ne contient aucune donnée client :
+  `/score`, `/stats/today`, `GET /alerts`, `GET /alerts/{id}`, `GET /config/thresholds`, la simulation des seuils.
+  `tests/test_api_audit.py` oblige à classer toute nouvelle route : tracée ou non.
 - L'IP est celle de l'appelant ; l'en-tête `X-Forwarded-For` n'est lu que derrière un proxy de confiance
   (`FRAUDGUARD_PROXY_CONFIANCE=1`, déploiement M2-13), sinon il pourrait être falsifié.
 - Une ligne ne contient jamais de donnée personnelle : seulement des identifiants.
@@ -225,13 +229,17 @@ Calculé depuis Redis à l'instant du dernier paiement de la carte (`docs/redis_
 
 ### 7. `POST /cards/{id}/block` — bloquer une carte
 Corps : `{ "motif": "ALERTE-42", "commentaire": "Fraude confirmée par le client" }` (`motif` obligatoire).
-Effet : `cartes.statut = 'bloquee'` dans PostgreSQL ; Debezium propage vers Redis (M1-07) ; ligne d'audit.
+Effet : `cartes.statut = 'bloquee'` et `modifie_le = now()` dans PostgreSQL (une seule fois, même si deux analystes
+cliquent en même temps) ; ligne d'audit ; la fiche Redis est mise à jour **tout de suite** (le paiement suivant est
+refusé), puis Debezium (M1-07) écrit la même valeur. Le `commentaire` n'est pas conservé (il peut contenir des données
+personnelles) : le motif suffit à l'audit.
 Réponse `200` : `{ "card_id": "9f2c…e41", "statut": "bloquee", "bloquee_le": "…", "par": "analyste" }`.
 Erreurs : `404` (carte inconnue ou autre banque), `409` (déjà bloquée).
 Débloquer une carte sort du périmètre du POC (à discuter).
 
 ### 8. `GET /alerts` — file d'alertes
-Paramètres : `statut` (`ouverte` par défaut, `confirmee`, `fausse_alerte`, `toutes`), `card_id`, `depuis`, `limit`, `cursor`. Tri : score décroissant puis date.
+Paramètres : `statut` (`ouverte` par défaut, `confirmee`, `fausse_alerte`, `toutes`), `card_id`, `depuis` (date ISO de création), `limit`, `cursor`. Tri : score décroissant puis date.
+Réponse : `{ "items": [ <alerte> ], "next_cursor": … }`, chaque alerte au format du § 9 (sans `tenant_id`).
 
 ### 9. `GET /alerts/{id}` — détail d'une alerte
 Le document suit `contracts/alert.schema.json` (M4-01). Champs attendus au minimum :
@@ -247,7 +255,8 @@ Le document suit `contracts/alert.schema.json` (M4-01). Champs attendus au minim
 ### 10. `PATCH /alerts/{id}` — traiter une alerte
 Corps : `{ "statut": "confirmee" | "fausse_alerte", "commentaire": "…" }`.
 Bloquer la carte est un appel séparé (`POST /cards/{id}/block`), pour que chaque action ait sa ligne d'audit.
-Erreurs : `409` si l'alerte est déjà traitée.
+Rôle analyste ou superviseur. Réponse : l'alerte mise à jour (`traitee_par`, `traitee_le`, `commentaire`).
+Erreurs : `404` (inconnue ou autre banque), `409` si l'alerte est déjà traitée (même par un autre analyste au même moment), `422` statut invalide.
 
 ### 11. `POST /upload` — importer un fichier Sparkov
 `multipart/form-data`, champ `fichier` (CSV au format Sparkov). Les colonnes d'identité sont **ignorées** et jamais stockées.
@@ -269,10 +278,18 @@ Identifiants de nœuds : `client:<client_id>` et `marchand:<id>`. Paramètres : 
 { "noeuds": [ { "id": "client:102", "type": "client", "label": "J. D***", "risque": "moyen" } ],
   "liens": [ { "source": "client:102", "cible": "marchand:77", "type": "a_paye", "nb": 4 } ] }
 ```
-Les libellés de clients sont masqués selon le rôle.
+Le chemin accepte `102` ou `client:102`, `fraud_Kirlin` ou `marchand:fraud_Kirlin`. `limit` borne le nombre de liens
+par niveau (défaut 100, 500 au plus).
+- Profondeur 1 : client → ses marchands ; marchand → ses clients. Profondeur 2 : en plus, les autres clients de ces
+  marchands (départ client) ou les autres marchands de ces clients (départ marchand).
+- `label` des clients masqué selon le rôle (`J. B***` sauf superviseur) ; `risque` d'un client = niveau d'après ses
+  alertes ouvertes (comme `/clients`) ; `risque` d'un marchand = celui calculé par le batch (M3-09).
+- Lu dans Neo4j (M3-09, `batch/GRAPHE.md`) : `404` si le nœud n'existe pas dans la banque du jeton, `503` si Neo4j ne
+  répond pas. Chaque lecture crée une ligne d'audit (`lecture_reseau`).
 
 ### 13. `GET /audit` — journal d'audit
-Paramètres : `utilisateur`, `action`, `client_id`, `depuis`, `jusqua`, `limit`, `cursor`. Lecture seule.
+Paramètres : `utilisateur`, `action`, `client_id`, `depuis`, `jusqua` (dates ISO incluses), `limit`, `cursor`. Lecture seule, du plus récent au plus ancien, banque du jeton seulement.
+Chaque ligne : `audit_id`, `utilisateur`, `role`, `action`, `objet`, `objet_id`, `client_id`, `motif`, `ip`, `fait_le`. Lire l'audit crée une ligne (`lecture_audit`).
 
 ### 14. `POST /rgpd/{client_id}/export` — droit d'accès
 Crée une demande (`rgpd_demandes`, type `acces`) et renvoie **toutes** les données du client en JSON : identité déchiffrée, cartes, transactions, alertes. En-tête `Content-Disposition: attachment; filename="rgpd-102.json"`.
@@ -288,10 +305,17 @@ Effet : suppression du client et de la correspondance `card_id → client` ; les
 ```json
 { "seuil_3ds": 0.50, "seuil_refus": 0.85, "maj_le": "…", "maj_par": "superviseur", "model_version": "lightgbm-fraudguard@3" }
 ```
+Seuils **par banque**, stockés dans Redis (`{banque}:config:seuils`, `docs/redis_keys.md`) : `/score`, le consommateur
+Kafka et `/upload` les lisent à chaque décision. Tant qu'ils n'ont pas été réglés : valeurs par défaut de l'API
+(`SEUIL_3DS`, `SEUIL_REFUS`), avec `maj_le` et `maj_par` à `null`.
 
 ### 17. `PUT /config/thresholds` — régler les seuils
 Corps : `{ "seuil_3ds": 0.45, "seuil_refus": 0.90 }` avec `0 < seuil_3ds < seuil_refus ≤ 1`, sinon `400`.
-Paramètre `simuler=true` : ne modifie rien et renvoie l'effet estimé sur les dernières 24 h (fonction M5-09) :
+Le changement s'applique au paiement suivant ; ligne d'audit `modification_seuils`.
+Paramètre `simuler=true` : ne modifie rien (pas d'audit) et renvoie l'effet estimé sur les décisions des dernières 24 h.
+Calcul provisoire en attendant la fonction de M5-09 : la vérité n'est connue que pour les alertes traitées
+(`confirmee` = fraude, `fausse_alerte` = légitime) ; coût = 3 € par alerte + 5 € par fausse alerte + montant des fraudes
+confirmées qui ne seraient plus arrêtées (`ml/metrics.py`).
 ```json
 { "simulation": true, "avant": { "refus": 41, "3ds": 220, "fraudes_manquees": 9 }, "apres": { "refus": 28, "3ds": 260, "fraudes_manquees": 7 }, "cout_estime": { "avant": 3120.0, "apres": 2650.0 } }
 ```

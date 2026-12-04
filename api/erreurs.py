@@ -44,7 +44,7 @@ def installer(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError):
-        champs = ", ".join(".".join(str(x) for x in e["loc"][1:]) for e in exc.errors())
+        champs = ", ".join(".".join(str(x) for x in e["loc"][1:]) or str(e["loc"][0]) for e in exc.errors())
         return _reponse(422, f"Champs invalides ou manquants : {champs}")  # jamais les valeurs reçues
 
     @app.exception_handler(PermissionError)  # masquage.AccesRefuse : fermé par défaut

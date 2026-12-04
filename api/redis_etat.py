@@ -15,6 +15,7 @@ from api.cartes import (
     TRENTE_JOURS_MS,
     EtatIndisponible,
     historique_avant,
+    lire_seuils,
     membre,
     profil_affiche,
 )
@@ -40,6 +41,11 @@ def cle_carte(tenant_id: str, card_id: str) -> str:
 
 def cle_tx(tenant_id: str, card_id: str) -> str:
     return cle_carte(tenant_id, card_id) + ":tx"
+
+
+def cle_seuils(tenant_id: str) -> str:
+    _verifier(tenant_id)
+    return f"{tenant_id}:config:seuils"
 
 
 def cle_taux(tenant_id: str, type_: str) -> str:
@@ -93,9 +99,10 @@ class EtatCartesRedis:
                             withscores=True)
             p.hget(cle_taux(tenant_id, "commercant"), tx.merchant)
             p.hget(cle_taux(tenant_id, "categorie"), tx.category)
+            p.hgetall(cle_seuils(tenant_id))
             return p.execute()
 
-        fiche, entrees, t_com, t_cat = self._executer(lire)
+        fiche, entrees, t_com, t_cat, seuils = self._executer(lire)
         fiche = {_texte(k): _texte(v) for k, v in fiche.items()} or None
         entrees = [(int(score), _texte(m)) for m, score in entrees]
         return {
@@ -103,6 +110,7 @@ class EtatCartesRedis:
             "historique": historique_avant(entrees, tx.event_time, tx.transaction_id),
             "taux_commercant": _taux(t_com),
             "taux_categorie": _taux(t_cat),
+            "seuils": lire_seuils({_texte(k): _texte(v) for k, v in seuils.items()}),
         }
 
     # Écriture atomique -----------------------------------------------------------------
@@ -146,6 +154,15 @@ class EtatCartesRedis:
         fiche, entrees = self._executer(lire)
         fiche = {_texte(k): _texte(v) for k, v in fiche.items()} or None
         return profil_affiche(fiche, [(int(s), _texte(m)) for m, s in entrees])
+
+    # Seuils de la banque (docs/redis_keys.md, clé 5) ---------------------------------------
+    def seuils(self, tenant_id: str) -> dict | None:
+        brut = self._executer(lambda: self.r.hgetall(cle_seuils(tenant_id)))
+        return lire_seuils({_texte(k): _texte(v) for k, v in brut.items()})
+
+    def definir_seuils(self, tenant_id: str, seuils: dict) -> None:
+        valeurs = {k: str(v) for k, v in seuils.items() if v is not None}
+        self._executer(lambda: self.r.hset(cle_seuils(tenant_id), mapping=valeurs))
 
     # Fiche et taux -------------------------------------------------------------------------
     def definir(self, tenant_id: str, card_id: str, **fiche) -> None:

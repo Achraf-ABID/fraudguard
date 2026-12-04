@@ -172,7 +172,10 @@ async def upload(request: Request, user: Testeur,
     if len(contenu) > TAILLE_MAX:
         raise HTTPException(413, "Fichier trop gros : 20 Mo au plus")
     try:
-        resultat = importer(contenu, user.tenant_id, request.app.state.modele, request.app.state.seuils)
+        from api.routes_operations import seuils_actuels
+
+        seuils = {k: seuils_actuels(request, user.tenant_id)[k] for k in ("seuil_3ds", "seuil_refus")}
+        resultat = importer(contenu, user.tenant_id, request.app.state.modele, seuils)
     except FichierRefuse as exc:
         raise HTTPException(422, str(exc)) from exc
     audit.tracer(request, user, "import_fichier", objet_id=fichier.filename)
