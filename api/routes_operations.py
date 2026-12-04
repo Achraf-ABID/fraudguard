@@ -20,7 +20,6 @@ from api.auth import User, require_role
 from api.cartes import EtatIndisponible
 from api.depots import DEJA_FAIT, decoder_curseur, maintenant_iso, page
 from api.graphe import GrapheIndisponible
-from ml.metrics import COUT_ALERTE, COUT_FAUX_POSITIF
 
 log = logging.getLogger("fraudguard.api")
 router = APIRouter()
@@ -236,35 +235,20 @@ class Seuils(BaseModel):
 
 
 def _simuler(request: Request, tenant_id: str, avant: dict, apres: dict) -> dict:
-    """Effet des seuils sur les décisions des dernières 24 h (journal des décisions + alertes traitées).
+    """Effet des seuils sur les décisions des dernières 24 h (fonction de M5-09, ml/simulation.py).
 
-    Provisoire en attendant la fonction de M5-09 : on ne connaît la vérité que pour les alertes
-    traitées (confirmee = fraude, fausse_alerte = légitime). Coût = 3 € par alerte + 5 € par fausse
-    alerte + montant des fraudes confirmées qui ne seraient plus arrêtées (ml/metrics.py).
+    Vérité connue pour les alertes traitées (confirmee = fraude, fausse_alerte = légitime) ; pour les autres
+    paiements, probabilité de fraude tirée du score, calibrée avec le modèle. Coût attendu à trois zones (M5-05).
     """
+    from ml.simulation import simuler_journal
+
     fin = int(datetime.now(UTC).timestamp() * 1000)
     decisions = request.app.state.decisions.du_jour(tenant_id, fin - int(timedelta(hours=24).total_seconds() * 1000),
                                                     fin + 1)
     avec_score = [d for d in decisions if d.get("score") is not None]
     statuts = request.app.state.alertes.statuts_par_transactions(
         tenant_id, [d["transaction_id"] for d in avec_score if d.get("transaction_id")]) if avec_score else {}
-    montants = {d["transaction_id"]: float(d.get("amount") or 0) for d in avec_score if d.get("transaction_id")}
-
-    def effet(s: dict) -> tuple[dict, float]:
-        refus = sum(1 for d in avec_score if d["score"] >= s["seuil_refus"])
-        trois_ds = sum(1 for d in avec_score if s["seuil_3ds"] <= d["score"] < s["seuil_refus"])
-        alertees = {d.get("transaction_id") for d in avec_score if d["score"] >= s["seuil_3ds"]}
-        confirmees = {t for t, st in statuts.items() if st == "confirmee"}
-        fausses = {t for t, st in statuts.items() if st == "fausse_alerte"}
-        manquees = confirmees - alertees
-        cout = (COUT_ALERTE * len(alertees) + COUT_FAUX_POSITIF * len(fausses & alertees)
-                + sum(montants.get(t, 0.0) for t in manquees))
-        return {"refus": refus, "3ds": trois_ds, "fraudes_manquees": len(manquees)}, round(cout, 2)
-
-    e_avant, c_avant = effet(avant)
-    e_apres, c_apres = effet(apres)
-    return {"simulation": True, "transactions": len(avec_score), "avant": e_avant, "apres": e_apres,
-            "cout_estime": {"avant": c_avant, "apres": c_apres}}
+    return simuler_journal(avec_score, statuts, avant, apres, getattr(request.app.state.modele, "calibration", None))
 
 
 @router.put("/config/thresholds", tags=["réglages"])

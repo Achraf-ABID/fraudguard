@@ -96,3 +96,11 @@ def test_seuils_publies_et_relus(tmp_path, monkeypatch):
     charge = ModeleFraudGuard.charger(tracking_uri=uri)
     assert charge.seuils_recommandes == {"seuil_3ds": 0.12, "seuil_refus": 0.93}
     assert charge.score_anomalie == 0.12 and charge.utiliser_anomalie is False
+    assert charge.calibration is None  # pas encore de calibration : la simulation prend le score brut
+
+    # M5-09 : la calibration publiée avec les seuils est relue avec le modèle
+    from ml.simulation import Calibration
+
+    calibration = Calibration((0.0, 0.5, 1.0), (0.01, 0.6))
+    publier(f"lightgbm-{version}", {"seuil_3ds": 0.12, "seuil_refus": 0.93}, False, uri, calibration)
+    assert ModeleFraudGuard.charger(tracking_uri=uri).calibration == calibration

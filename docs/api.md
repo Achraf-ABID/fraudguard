@@ -355,11 +355,13 @@ Kafka et `/upload` les lisent à chaque décision. Tant qu'ils n'ont pas été r
 Corps : `{ "seuil_3ds": 0.45, "seuil_refus": 0.90 }` avec `0 < seuil_3ds < seuil_refus ≤ 1`, sinon `400`.
 Le changement s'applique au paiement suivant ; ligne d'audit `modification_seuils`.
 Paramètre `simuler=true` : ne modifie rien (pas d'audit) et renvoie l'effet estimé sur les décisions des dernières 24 h.
-Calcul provisoire en attendant la fonction de M5-09 : la vérité n'est connue que pour les alertes traitées
-(`confirmee` = fraude, `fausse_alerte` = légitime) ; coût = 3 € par alerte + 5 € par fausse alerte + montant des fraudes
-confirmées qui ne seraient plus arrêtées (`ml/metrics.py`).
+Calcul de M5-09 (`ml.simulation.simuler_journal`) : pour chaque paiement, la vérité si on la connaît (alerte
+`confirmee` = fraude, `fausse_alerte` = légitime), sinon la **probabilité de fraude** tirée du score, **calibrée** avec
+le modèle (artefact `calibration.json`, écrit chaque nuit par `ml.seuils`) ; sans calibration, le score brut.
+`cout_estime` = espérance du coût à trois zones de M5-05 ; `fraudes_manquees` = nombre **attendu** de fraudes acceptées.
+Contrôle sur la période rejouée : `ml/resultats/simulation.md`.
 ```json
-{ "simulation": true, "avant": { "refus": 41, "3ds": 220, "fraudes_manquees": 9 }, "apres": { "refus": 28, "3ds": 260, "fraudes_manquees": 7 }, "cout_estime": { "avant": 3120.0, "apres": 2650.0 } }
+{ "simulation": true, "transactions": 2950, "avant": { "refus": 41, "3ds": 220, "fraudes_manquees": 0.9 }, "apres": { "refus": 28, "3ds": 260, "fraudes_manquees": 1.4 }, "cout_estime": { "avant": 3120.0, "apres": 2650.0 }, "verite_connue": 37, "methode": "score calibré" }
 ```
 
 ### 18. `GET /health` — santé
