@@ -1,0 +1,2 @@
+# Airflow (M3-07) : Python 3.11, installé avec le fichier de contraintes officiel (voir dags/README.md)
+apache-airflow==2.10.5

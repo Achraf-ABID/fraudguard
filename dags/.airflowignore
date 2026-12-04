@@ -1,0 +1,6 @@
+# Fichiers du dossier dags/ qui ne sont pas des DAG (Airflow ne les lit pas)
+__init__.py
+etapes.py
+publication.py
+README.md
+requirements.txt
