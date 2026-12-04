@@ -83,3 +83,26 @@ calculées par LightGBM lui-même (TreeSHAP exact) : pas de dépendance au paque
 - **Global** : `ml/resultats/shap_importance.png` (ce qui pèse le plus) et `ml/resultats/shap_nuage.png` (sens de l'effet
   selon la valeur), calculés sur la période `rejeu` (toutes les fraudes + 20 000 paiements légitimes). Aussi dans MLflow.
 - Code : [`ml/explication.py`](../ml/explication.py).
+
+## 7. Seuils de décision (M5-05, H4)
+
+Deux seuils découpent le score en trois décisions (comme `api/decision.py`) : **accepter** (score < `seuil_3ds`),
+**3-D Secure** (score < `seuil_refus`), **refuser** (sinon). Ils sont choisis par `python -m ml.seuils` en
+**minimisant le coût total sur la validation**, puis jugés sur la période rejouée.
+
+| Décision | Paiement légitime | Fraude |
+|---|---|---|
+| accepter | 0 | montant perdu |
+| 3-D Secure | 5 € (gêne) + 3 € (alerte) | 3 € + 10 % du montant (le 3-D Secure stoppe 90 % des fraudes) |
+| refuser | 25 € (vente perdue, client mécontent) + 3 € | 3 € |
+
+Les deux valeurs nouvelles par rapport au Livrable 1 (efficacité du 3-D Secure, coût d'un refus à tort) sont des
+**hypothèses** : le rapport montre les seuils optimaux pour 9 combinaisons (efficacité 70 / 90 / 99 %, refus 10 / 25 / 50 €).
+
+- Le réglage recommandé est écrit en **étiquettes de la version du modèle** dans MLflow (`seuil_3ds`, `seuil_refus`,
+  `utiliser_anomalie`). `ModeleFraudGuard.charger()` les relit : `modele.seuils_recommandes`.
+- Le détecteur d'anomalie (§ 5) est réévalué avec ces seuils : il n'est gardé que s'il fait encore baisser le coût.
+  Une anomalie relève le score au `seuil_3ds` recommandé.
+- **Côté API (M2)** : `SEUIL_3DS` / `SEUIL_REFUS` (variables d'environnement) ou `PUT /config/thresholds` ; les valeurs
+  recommandées sont dans `ml/resultats/seuils.md`. `ml.seuils.simuler()` calcule l'effet d'un réglage (pour M5-09).
+- Résultats : [`ml/resultats/seuils.md`](../ml/resultats/seuils.md).

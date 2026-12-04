@@ -115,3 +115,27 @@ def _faux(pr_auc):
     m = {"rappel": 0.5, "cout_total": 1.0}
     return {"pr_auc": pr_auc, "rappel_a_1pct_alertes": 0.5,
             "comparaison_baseline": {"modele": m, "baseline": m}}
+
+
+def test_libelle_de_chaque_feature():
+    """Régression : la catégorie (un texte) faisait planter le libellé quand elle était parmi les 3 raisons."""
+    from ml.modele import _libelle
+
+    valeurs = ModeleFraudGuard(None, "t").features(TX, PROFIL)
+    for f in FEATURES:
+        texte = _libelle(f, valeurs[f])
+        assert isinstance(texte, str) and texte
+    assert _libelle("categorie", "shopping_net") == "Catégorie shopping_net"
+    assert _libelle("montant", float("nan")) == "Montant de ? $"
+    assert _libelle("montant", 950.0) == "Montant de 950 $"
+
+
+def test_raisons_quand_la_categorie_pese_le_plus():
+    x = pd.DataFrame({c: np.zeros(600) for c in FEATURES})
+    x["categorie"] = ["shopping_net", "home"] * 300
+    y = (x["categorie"] == "shopping_net").astype(int).to_numpy()
+    booster = lgb.train({"objective": "binary", "verbose": -1, "min_data_in_leaf": 5}, lgb.Dataset(matrice(x), y),
+                        num_boost_round=10)
+    _, raisons = ModeleFraudGuard(booster, "t").evaluer(TX, PROFIL)  # TX est en shopping_net
+    assert raisons[0]["feature"] == "categorie"
+    assert raisons[0]["libelle"] == "Catégorie shopping_net"
