@@ -32,8 +32,9 @@ MARCHANDS = ["Rippin, Kub and Mann", "Heller, Gutmann and Zieme", "Lind-Buckridg
              "Keeling-Crist", "Stokes, Christiansen and Sipes", "Kirlin and Sons", "Haley Group"]
 
 TENANT = "banque-demo"
-CONSERVATION = "transactions conservées anonymisées (obligation légale)"  # même texte que api/routes_rgpd.py
 MODELE = "demo-heuristique@0"
+
+CONSERVATION = "transactions conservées anonymisées (obligation légale)"  # même texte que api/routes_rgpd.py
 
 
 def _iso(dt: datetime) -> str:
