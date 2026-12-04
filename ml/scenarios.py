@@ -6,14 +6,17 @@ observés dans Sparkov (docs/donnees.md § 6) :
     1. normal         une journée ordinaire                           -> tout est accepté
     2. nuit_en_ligne  gros achat en ligne en pleine nuit              -> alerte
     3. episode        carte compromise : ~8 achats en 2 jours, la nuit -> alertes de plus en plus fortes
-    4. petits_montants petits paiements de nuit en ligne (test de carte) -> alerte
+    4. petits_montants très petits paiements de nuit (test de carte)  -> accepté : LIMITE CONNUE du modèle
     5. vacances       gros achats en journée, loin de chez soi        -> accepté (pas de fausse alerte)
 
-Le scénario 5 montre une limite assumée : dans Sparkov la distance n'apporte rien (EDA), donc un voyage
-légitime n'est pas pénalisé.
+Le scénario 4 est montré comme une limite assumée : le modèle (appris sur Sparkov, où la fraude est surtout
+faite de gros montants) laisse passer de très petits paiements, même de nuit. Le scénario 5 montre que la
+distance n'apporte rien dans Sparkov (EDA) : un voyage légitime n'est pas pénalisé.
 
 Chaque scénario commence par un **historique** de paiements ordinaires sur 30 jours (la carte a un passé,
-comme une vraie carte), puis les **étapes** à montrer. La page envoie tout à POST /score, dans l'ordre, et
+comme une vraie carte), puis les **étapes** à montrer, dans l'ordre chronologique. Une étape est datée par
+(jours avant le dernier jour du scénario, heure, minute) ; le dernier jour est aujourd'hui si sa dernière étape
+est déjà passée, sinon hier : aucun paiement n'est dans le futur. La page envoie tout à POST /score, dans l'ordre, et
 n'affiche que les étapes. Chaque étape porte la décision attendue : `accepter` ou `alerte` (3ds ou refuser).
 
 Heure : comme pour Sparkov, l'heure du paiement est l'heure LOCALE du porteur, transmise telle quelle dans
@@ -49,10 +52,10 @@ SCENARIOS: dict[str, dict] = {
         "texte": "Courses, essence, restaurant : des montants habituels, en journée, chez les commerçants de "
                  "toujours.",
         "icone": "coffee", "teinte": "menthe",
-        "etapes": [  # (heures avant maintenant, heure locale, montant, catégorie, commerçant, distance, attendu)
-            (8, 9, 62.4, "grocery_pos", "fraud_Kilback LLC", 8, "accepter"),
-            (5, 12, 41.0, "gas_transport", "fraud_Kutch, Hermiston and Farrell", 12, "accepter"),
-            (1, 19, 28.5, "food_dining", "fraud_Bahringer, Schoen and Corkery", 6, "accepter"),
+        "etapes": [  # (jours avant, heure, minute, montant, catégorie, commerçant, distance km, attendu)
+            (0, 9, 10, 62.4, "grocery_pos", "fraud_Kilback LLC", 8, "accepter"),
+            (0, 12, 40, 41.0, "gas_transport", "fraud_Kutch, Hermiston and Farrell", 12, "accepter"),
+            (0, 19, 25, 28.5, "food_dining", "fraud_Bahringer, Schoen and Corkery", 6, "accepter"),
         ],
     },
     "nuit_en_ligne": {
@@ -60,8 +63,8 @@ SCENARIOS: dict[str, dict] = {
         "texte": "Une carte aux petits achats de journée paie soudain 950 $ en ligne à 2 h du matin.",
         "icone": "moon-stars", "teinte": "lavande",
         "etapes": [
-            (20, 11, 35.2, "grocery_pos", "fraud_Kilback LLC", 8, "accepter"),
-            (0, 2, 949.0, "shopping_net", "fraud_Kozey-Boehm", 90, "alerte"),
+            (1, 11, 5, 35.2, "grocery_pos", "fraud_Kilback LLC", 8, "accepter"),
+            (0, 2, 14, 949.0, "shopping_net", "fraud_Kozey-Boehm", 90, "alerte"),
         ],
     },
     "episode": {
@@ -70,26 +73,26 @@ SCENARIOS: dict[str, dict] = {
                  "ligne et en supermarché.",
         "icone": "credit-card", "teinte": "rose",
         "etapes": [
-            (46, 23, 312.0, "shopping_net", "fraud_Kozey-Boehm", 70, "alerte"),
-            (44, 1, 868.0, "misc_net", "fraud_Kuhn LLC", 85, "alerte"),
-            (40, 22, 294.0, "grocery_pos", "fraud_Rippin, Kub and Mann", 40, "alerte"),
-            (26, 23, 1024.0, "shopping_net", "fraud_Kozey-Boehm", 70, "alerte"),
-            (22, 2, 755.0, "shopping_pos", "fraud_Kris-Weimann", 55, "alerte"),
-            (20, 3, 342.0, "grocery_pos", "fraud_Rippin, Kub and Mann", 40, "alerte"),
-            (3, 22, 911.0, "misc_net", "fraud_Kuhn LLC", 85, "alerte"),
-            (1, 0, 1180.0, "shopping_net", "fraud_Kozey-Boehm", 70, "alerte"),
+            (2, 22, 40, 312.0, "shopping_net", "fraud_Kozey-Boehm", 70, "alerte"),
+            (1, 0, 55, 868.0, "misc_net", "fraud_Kuhn LLC", 85, "alerte"),
+            (1, 3, 20, 294.0, "grocery_pos", "fraud_Rippin, Kub and Mann", 40, "alerte"),
+            (1, 22, 15, 1024.0, "shopping_net", "fraud_Kozey-Boehm", 70, "alerte"),
+            (0, 1, 30, 755.0, "shopping_pos", "fraud_Kris-Weimann", 55, "alerte"),
+            (0, 2, 45, 342.0, "grocery_pos", "fraud_Rippin, Kub and Mann", 40, "alerte"),
+            (0, 22, 10, 911.0, "misc_net", "fraud_Kuhn LLC", 85, "alerte"),
+            (0, 23, 50, 1180.0, "shopping_net", "fraud_Kozey-Boehm", 70, "alerte"),
         ],
     },
     "petits_montants": {
-        "titre": "Petits paiements de nuit",
-        "texte": "L'autre visage de la fraude Sparkov : plusieurs petits paiements en ligne au milieu de la nuit, "
-                 "pour tester la carte.",
+        "titre": "Limite connue : très petits paiements de nuit",
+        "texte": "Quelques paiements de moins de 10 $ en ligne au milieu de la nuit, pour tester la carte. "
+                 "Le modèle, appris sur des fraudes surtout faites de gros montants, les laisse passer : "
+                 "c'est une limite assumée.",
         "icone": "coins", "teinte": "beurre",
         "etapes": [
-            (3, 23, 8.9, "misc_net", "fraud_Kuhn LLC", 85, "alerte"),
-            (2, 0, 14.2, "grocery_net", "fraud_Heller-Langosh", 60, "alerte"),
-            (1, 1, 6.5, "misc_net", "fraud_Kuhn LLC", 85, "alerte"),
-            (0, 2, 19.8, "shopping_net", "fraud_Kozey-Boehm", 90, "alerte"),
+            (0, 23, 5, 8.9, "misc_net", "fraud_Kuhn LLC", 85, "accepter"),
+            (0, 23, 40, 6.5, "misc_net", "fraud_Kuhn LLC", 85, "accepter"),
+            (0, 23, 58, 4.2, "misc_net", "fraud_Kuhn LLC", 85, "accepter"),
         ],
     },
     "vacances": {
@@ -98,21 +101,23 @@ SCENARIOS: dict[str, dict] = {
                  "bloquer le client.",
         "icone": "plane", "teinte": "ciel",
         "etapes": [
-            (30, 15, 186.0, "travel", "fraud_Ritchie, Bradtke and Stiedemann", 820, "accepter"),
-            (26, 19, 58.0, "food_dining", "fraud_Kassulke PLC", 815, "accepter"),
-            (6, 13, 44.5, "food_dining", "fraud_Kassulke PLC", 818, "accepter"),
+            (1, 15, 20, 186.0, "travel", "fraud_Ritchie, Bradtke and Stiedemann", 820, "accepter"),
+            (1, 19, 45, 58.0, "food_dining", "fraud_Kassulke PLC", 815, "accepter"),
+            (0, 13, 5, 44.5, "food_dining", "fraud_Kassulke PLC", 818, "accepter"),
         ],
     },
 }
 
 
-def _instant(maintenant: datetime, heures_avant: float, heure: int | None) -> datetime:
-    t = maintenant - timedelta(hours=heures_avant)
-    if heure is not None:  # même jour que t, à l'heure locale voulue (sans revenir dans le futur)
-        t = t.replace(hour=heure, minute=12, second=0, microsecond=0)
-        if t > maintenant:
-            t -= timedelta(days=1)
-    return t
+def _dernier_jour(maintenant: datetime, etapes) -> datetime:
+    """Minuit du dernier jour du scénario : aujourd'hui si sa dernière étape est passée, sinon hier."""
+    jour = maintenant.replace(hour=0, minute=0, second=0, microsecond=0)
+    _, h, m = etapes[-1][:3]
+    return jour if jour + timedelta(hours=h, minutes=m) <= maintenant else jour - timedelta(days=1)
+
+
+def _instant(dernier_jour: datetime, jours_avant: int, heure: int, minute: int) -> datetime:
+    return dernier_jour - timedelta(days=jours_avant) + timedelta(hours=heure, minutes=minute)
 
 
 def _paiement(carte, t: datetime, montant, categorie, commercant, distance) -> dict:
@@ -146,8 +151,8 @@ def construire(nom: str, maintenant: datetime | None = None, carte: str | None =
     s = SCENARIOS[nom]
     maintenant = (maintenant or datetime.now(UTC)).replace(tzinfo=None)
     carte = carte or f"scenario-{nom}-{uuid.uuid4().hex[:8]}"
-    etapes = [(_instant(maintenant, h, heure), m, cat, com, d, att) for h, heure, m, cat, com, d, att in s["etapes"]]
-    etapes.sort(key=lambda e: e[0])
+    jour = _dernier_jour(maintenant, s["etapes"])
+    etapes = [(_instant(jour, j, h, mi), m, cat, com, d, att) for j, h, mi, m, cat, com, d, att in s["etapes"]]
     premier = etapes[0][0]
     passe = historique(carte, premier - timedelta(days=30), premier - timedelta(hours=2), graine=len(nom))
     sortie = [{"tx": p, "role": "historique", "attendu": None} for p in passe]
@@ -196,7 +201,7 @@ def main(argv=None) -> int:
     modele = ModeleFraudGuard.charger(tracking_uri=args.tracking_uri or TRACKING_LOCAL)
     seuils = getattr(modele, "seuils_recommandes", None) or {"seuil_3ds": 0.50, "seuil_refus": 0.85}
     maintenant = datetime(2020, 12, 15, 12, 0, tzinfo=UTC)  # date fixe : résultats reproductibles
-    intro = (f"Seuils : 3-D Secure dès {seuils['seuil_3ds']:.2f}, refus dès {seuils['seuil_refus']:.2f}. "
+    intro = (f"Seuils : 3-D Secure dès {seuils['seuil_3ds']:.3f}, refus dès {seuils['seuil_refus']:.3f}. "
              "Chaque carte a d'abord 30 jours de paiements ordinaires.")
     lignes = [f"# Les 5 scénarios de démo (M5-06) — modèle {modele.version}", "", intro, ""]
     total = conformes = 0

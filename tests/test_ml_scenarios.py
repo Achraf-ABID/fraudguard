@@ -33,6 +33,22 @@ def test_paiements_au_format_du_contrat_et_dans_l_ordre(nom):
     assert max(temps) <= int(MAINTENANT.timestamp() * 1000)
 
 
+@pytest.mark.parametrize("nom", list(SCENARIOS))
+def test_etapes_definies_dans_l_ordre(nom):
+    cles = [(-j, h, m) for j, h, m, *_ in SCENARIOS[nom]["etapes"]]
+    assert cles == sorted(cles)
+
+
+@pytest.mark.parametrize("heure", [0, 2, 9, 12, 23])
+def test_jamais_dans_le_futur_et_heures_conservees(heure):
+    maintenant = datetime(2020, 12, 15, heure, 30, tzinfo=UTC)
+    for nom, s in SCENARIOS.items():
+        etapes = [x["tx"] for x in construire(nom, maintenant) if x["role"] == "etape"]
+        assert max(t["event_time"] for t in etapes) <= maintenant.timestamp() * 1000
+        heures = [datetime.fromtimestamp(t["event_time"] / 1000, UTC).hour for t in etapes]
+        assert heures == [e[1] for e in s["etapes"]]
+
+
 def test_heure_locale_transmise_telle_quelle():
     nuit = [x for x in construire("nuit_en_ligne", MAINTENANT) if x["role"] == "etape"][-1]["tx"]
     assert datetime.fromtimestamp(nuit["event_time"] / 1000, UTC).hour == 2
