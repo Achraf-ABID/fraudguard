@@ -361,10 +361,13 @@ def test_simuler_ne_change_rien():
     r = appel("PUT", "/config/thresholds", "superviseur", params={"simuler": "true"},
               json={"seuil_3ds": 0.6, "seuil_refus": 0.9})
     assert r.status_code == 200
+    # M5-09 (ml/simulation.py) : vérité des alertes traitées (s2 fraude, s1 légitime), score ailleurs (s0, s3) ;
+    # coût attendu à trois zones : refus 0,05 × 28 + 0,95 × 3 ; 3DS légitime 8 ; 3DS fraude 3 + 10 % × 300 ; …
     assert r.json() == {"simulation": True, "transactions": 4,
-                        "avant": {"refus": 1, "3ds": 2, "fraudes_manquees": 0},
-                        "apres": {"refus": 1, "3ds": 1, "fraudes_manquees": 1},
-                        "cout_estime": {"avant": 3 * 3 + 5, "apres": 2 * 3 + 5 + 300.0}}
+                        "avant": {"refus": 1, "3ds": 2, "fraudes_manquees": 0.2},
+                        "apres": {"refus": 1, "3ds": 1, "fraudes_manquees": 1.2},
+                        "cout_estime": {"avant": 4.25 + 8 + 33 + 1.0, "apres": 4.25 + 8 + 300 + 1.0},
+                        "verite_connue": 2, "methode": "score brut"}
     assert appel("GET", "/config/thresholds", "superviseur").json()["seuil_3ds"] == 0.5 and audit_actions() == []
 
 

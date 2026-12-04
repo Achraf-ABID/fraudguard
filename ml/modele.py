@@ -98,7 +98,7 @@ def _tx_en_dict(tx) -> dict:
 
 class ModeleFraudGuard:
     def __init__(self, booster, version: str, anomalie=None, utiliser_anomalie: bool = False,
-                 seuils_recommandes: dict | None = None):
+                 seuils_recommandes: dict | None = None, calibration=None):
         self.booster = booster
         self.version = version
         self.anomalie = anomalie  # ml.anomalie.DetecteurAnomalie ou None
@@ -106,6 +106,8 @@ class ModeleFraudGuard:
         # Réglage choisi par le coût (M5-05, ml.seuils) : l'API peut s'en servir comme seuils par défaut
         self.seuils_recommandes = seuils_recommandes
         self.score_anomalie = (seuils_recommandes or {}).get("seuil_3ds", SCORE_ANOMALIE)
+        # Part réelle de fraudes par tranche de score (ml.simulation.Calibration, M5-09) : simulation des seuils
+        self.calibration = calibration
 
     # ------------------------------------------------------------ chargement
     @classmethod
@@ -130,7 +132,22 @@ class ModeleFraudGuard:
             seuils = {"seuil_3ds": float(etiquettes["seuil_3ds"]), "seuil_refus": float(etiquettes["seuil_refus"])}
         if "utiliser_anomalie" in etiquettes:  # M5-05 peut désactiver le détecteur après le choix des seuils
             utiliser = etiquettes["utiliser_anomalie"] == "true"
-        return cls(booster, f"lightgbm-{version}", anomalie, utiliser, seuils)
+        return cls(booster, f"lightgbm-{version}", anomalie, utiliser, seuils, cls._charger_calibration(run_id))
+
+    @staticmethod
+    def _charger_calibration(run_id: str | None):
+        """Calibration du score écrite par python -m ml.seuils (M5-09) ; None si absente."""
+        if run_id is None:
+            return None
+        import mlflow
+        from mlflow.exceptions import MlflowException
+
+        from ml.simulation import CHEMIN_CALIBRATION, Calibration
+
+        try:
+            return Calibration.depuis_dict(mlflow.artifacts.load_dict(f"runs:/{run_id}/{CHEMIN_CALIBRATION}"))
+        except (MlflowException, OSError, KeyError, ValueError):
+            return None
 
     @staticmethod
     def _charger_anomalie(run_id: str | None):

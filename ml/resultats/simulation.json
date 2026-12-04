@@ -1,0 +1,419 @@
+{
+  "version": "lightgbm-fraudguard@2",
+  "avant": [
+    0.004,
+    0.13
+  ],
+  "calibration": {
+    "bornes": [
+      0.0,
+      0.0001,
+      0.0003,
+      0.001,
+      0.002,
+      0.004,
+      0.007,
+      0.01,
+      0.02,
+      0.05,
+      0.1,
+      0.13,
+      0.2,
+      0.3,
+      0.5,
+      0.7,
+      0.85,
+      0.95,
+      0.99,
+      1.0
+    ],
+    "taux": [
+      1.7e-05,
+      0.00176,
+      0.004158,
+      0.004965,
+      0.020536,
+      0.034228,
+      0.036379,
+      0.061418,
+      0.107894,
+      0.205844,
+      0.237861,
+      0.326909,
+      0.369,
+      0.528235,
+      0.710619,
+      0.856925,
+      0.922692,
+      0.976893,
+      0.997705
+    ]
+  },
+  "calibration_rejeu": [
+    {
+      "mois": "2020-06",
+      "paiements": 30058,
+      "fraudes": 133,
+      "calibre": 131.124198,
+      "brut": 123.93217022978892
+    },
+    {
+      "mois": "2020-07",
+      "paiements": 85848,
+      "fraudes": 321,
+      "calibre": 306.11428500000005,
+      "brut": 285.4844577181152
+    },
+    {
+      "mois": "2020-08",
+      "paiements": 88759,
+      "fraudes": 415,
+      "calibre": 389.728638,
+      "brut": 366.34248772335167
+    },
+    {
+      "mois": "2020-09",
+      "paiements": 69533,
+      "fraudes": 340,
+      "calibre": 329.64024000000006,
+      "brut": 310.8793569521919
+    },
+    {
+      "mois": "2020-10",
+      "paiements": 69348,
+      "fraudes": 384,
+      "calibre": 369.522999,
+      "brut": 350.6823722856207
+    },
+    {
+      "mois": "2020-11",
+      "paiements": 72635,
+      "fraudes": 294,
+      "calibre": 296.067082,
+      "brut": 279.216821164716
+    },
+    {
+      "mois": "2020-12",
+      "paiements": 139538,
+      "fraudes": 258,
+      "calibre": 259.31603200000006,
+      "brut": 234.40653464245435
+    }
+  ],
+  "conclusion": "Sans aucune alerte traitée (le cas normal pour des paiements de moins de 24 h), la simulation M5-09 annonce le bon sens de l'écart de coût pour 4 réglages sur 4, le score brut pour 2, le calcul provisoire pour 1. Exemple : revenir à « ancien réglage de l'API (0,50 / 0,85) » coûterait en réalité +51 820 $ sur la période ; M5-09 l'estime à +59 102 $, le calcul provisoire à -16 536 $ (il ne voit pas les fraudes parmi les paiements acceptés et conseillerait donc ce retour). Le score brut sous-estime le nombre de fraudes (1,951 pour 2,145 réelles) ; la calibration en attend 2,082. Plus les alertes sont traitées, plus toutes les méthodes se rapprochent de la réalité.",
+  "controle": {
+    "jours": 194,
+    "semaines": 28,
+    "reel": {
+      "ancien réglage de l'API (0,50 / 0,85)": 51819.57,
+      "plus strict (0,002 / 0,10)": 991.78,
+      "plus souple (0,01 / 0,20)": 1307.4,
+      "beaucoup plus souple (0,05 / 0,50)": 10530.53
+    },
+    "cas": {
+      "aucune alerte traitée": {
+        "M5-09 : vérité connue + score calibré": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": 59101.86,
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.1405,
+              "bon_sens_semaines": 0.8571
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 727.36,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 0.2666,
+              "bon_sens_semaines": 0.5714
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": 2713.01,
+              "reel": 1307.4,
+              "bon_sens_total": true,
+              "erreur_relative": 1.0751,
+              "bon_sens_semaines": 0.2857
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": 15198.93,
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.4433,
+              "bon_sens_semaines": 0.5357
+            }
+          },
+          "bons_totaux": 4
+        },
+        "vérité connue + score brut": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": 24056.45,
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.5358,
+              "bon_sens_semaines": 0.8571
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 4119.16,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 3.1533,
+              "bon_sens_semaines": 0.8214
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": -2950.69,
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 3.2569,
+              "bon_sens_semaines": 0.7857
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": -1930.06,
+              "reel": 10530.53,
+              "bon_sens_total": false,
+              "erreur_relative": 1.1833,
+              "bon_sens_semaines": 0.3214
+            }
+          },
+          "bons_totaux": 2
+        },
+        "provisoire : vérité connue, aucune fraude ailleurs": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": -16536.0,
+              "reel": 51819.57,
+              "bon_sens_total": false,
+              "erreur_relative": 1.3191,
+              "bon_sens_semaines": 0.1429
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 4876.0,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 3.9164,
+              "bon_sens_semaines": 0.8214
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": -4588.0,
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 4.5093,
+              "bon_sens_semaines": 0.7857
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": -10412.0,
+              "reel": 10530.53,
+              "bon_sens_total": false,
+              "erreur_relative": 1.9887,
+              "bon_sens_semaines": 0.4643
+            }
+          },
+          "bons_totaux": 1
+        }
+      },
+      "la moitié traitée": {
+        "M5-09 : vérité connue + score calibré": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": 56633.61,
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0929,
+              "bon_sens_semaines": 0.8571
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 650.53,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 0.3441,
+              "bon_sens_semaines": 0.5357
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": -26.12,
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 1.02,
+              "bon_sens_semaines": 0.6071
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": 11227.52,
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0662,
+              "bon_sens_semaines": 0.5714
+            }
+          },
+          "bons_totaux": 3
+        },
+        "vérité connue + score brut": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": 38463.2,
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.2577,
+              "bon_sens_semaines": 0.9286
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 3932.9,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 2.9655,
+              "bon_sens_semaines": 0.8214
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": -2961.94,
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 3.2655,
+              "bon_sens_semaines": 0.8214
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": 2857.16,
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.7287,
+              "bon_sens_semaines": 0.8571
+            }
+          },
+          "bons_totaux": 3
+        },
+        "provisoire : vérité connue, aucune fraude ailleurs": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": 17490.2,
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.6625,
+              "bon_sens_semaines": 0.7857
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 4587.44,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 3.6255,
+              "bon_sens_semaines": 0.8214
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": -3761.34,
+              "reel": 1307.4,
+              "bon_sens_total": false,
+              "erreur_relative": 3.877,
+              "bon_sens_semaines": 0.8214
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": -1210.79,
+              "reel": 10530.53,
+              "bon_sens_total": false,
+              "erreur_relative": 1.115,
+              "bon_sens_semaines": 0.6786
+            }
+          },
+          "bons_totaux": 2
+        }
+      },
+      "toutes traitées": {
+        "M5-09 : vérité connue + score calibré": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": 51819.4,
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 436.59,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 0.5598,
+              "bon_sens_semaines": 0.6071
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": 1307.39,
+              "reel": 1307.4,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": 10530.51,
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            }
+          },
+          "bons_totaux": 4
+        },
+        "vérité connue + score brut": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": 51819.49,
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 3563.5,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 2.593,
+              "bon_sens_semaines": 0.7857
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": 1307.41,
+              "reel": 1307.4,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": 10530.53,
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            }
+          },
+          "bons_totaux": 4
+        },
+        "provisoire : vérité connue, aucune fraude ailleurs": {
+          "reglages": {
+            "ancien réglage de l'API (0,50 / 0,85)": {
+              "simule": 51819.56,
+              "reel": 51819.57,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            },
+            "plus strict (0,002 / 0,10)": {
+              "simule": 4066.36,
+              "reel": 991.78,
+              "bon_sens_total": true,
+              "erreur_relative": 3.1001,
+              "bon_sens_semaines": 0.8214
+            },
+            "plus souple (0,01 / 0,20)": {
+              "simule": 1307.4,
+              "reel": 1307.4,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            },
+            "beaucoup plus souple (0,05 / 0,50)": {
+              "simule": 10530.53,
+              "reel": 10530.53,
+              "bon_sens_total": true,
+              "erreur_relative": 0.0,
+              "bon_sens_semaines": 1.0
+            }
+          },
+          "bons_totaux": 4
+        }
+      }
+    }
+  }
+}

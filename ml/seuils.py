@@ -275,13 +275,20 @@ def main(argv=None) -> int:
     args.sortie.write_text(rapport(res), encoding="utf-8")
     args.sortie.with_suffix(".json").write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
     if not args.sans_mlflow:
-        publier(modele.version, choix, utiliser, args.tracking_uri)
+        # M5-09 : part réelle de fraudes par tranche de score, pour simuler un réglage sur la page Réglages
+        from ml.simulation import Calibration
+
+        calibration = Calibration.apprendre(va["score"], va["y"])
+        publier(modele.version, choix, utiliser, args.tracking_uri, calibration)
     print(rapport(res))
     return 0
 
 
-def publier(version: str, choix: dict, utiliser_anomalie: bool, tracking_uri: str) -> None:
-    """Écrit le réglage recommandé en étiquettes de la version du modèle (lues par ModeleFraudGuard.charger)."""
+def publier(version: str, choix: dict, utiliser_anomalie: bool, tracking_uri: str, calibration=None) -> None:
+    """Écrit le réglage recommandé en étiquettes de la version du modèle (lues par ModeleFraudGuard.charger).
+
+    calibration (ml.simulation.Calibration, M5-09) : enregistrée en artefact du run du modèle.
+    """
     import mlflow
     from mlflow import MlflowClient
 
@@ -291,7 +298,11 @@ def publier(version: str, choix: dict, utiliser_anomalie: bool, tracking_uri: st
     for cle, valeur in (("seuil_3ds", choix["seuil_3ds"]), ("seuil_refus", choix["seuil_refus"]),
                         ("utiliser_anomalie", str(utiliser_anomalie).lower())):
         client.set_model_version_tag(nom, numero, cle, str(valeur))
-    print(f"MLflow : seuils écrits sur {nom} version {numero}")
+    if calibration is not None:
+        from ml.simulation import publier_calibration
+
+        publier_calibration(version, calibration, tracking_uri)
+    print(f"MLflow : seuils{' et calibration' if calibration is not None else ''} écrits sur {nom} version {numero}")
 
 
 if __name__ == "__main__":

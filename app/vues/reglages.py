@@ -19,18 +19,20 @@ except ApiError as e:
     st.stop()
 
 design.grille(
-    design.kpi("fingerprint", "Seuil 3D Secure", f"{actuels['seuil_3ds']:.2f}", teinte="peche"),
-    design.kpi("ban", "Seuil de refus", f"{actuels['seuil_refus']:.2f}", teinte="rose"),
+    design.kpi("fingerprint", "Seuil 3D Secure", f"{actuels['seuil_3ds']:.3f}", teinte="peche"),
+    design.kpi("ban", "Seuil de refus", f"{actuels['seuil_refus']:.3f}", teinte="rose"),
     design.kpi("time-past", "Dernier réglage", ui.date_iso(actuels["maj_le"]).split(" ")[0],
                f"à {ui.date_iso(actuels['maj_le']).split(' ')[1]} par {actuels['maj_par']}", "lavande"),
 )
 
 with st.container(key="carte_seuils"):
     design.titre_carte("settings-sliders", "Nouveaux seuils")
-    seuil_3ds, seuil_refus = st.slider(
-        "Nouveaux seuils", min_value=0.0, max_value=1.0, step=0.01, label_visibility="collapsed",
-        value=(float(actuels["seuil_3ds"]), float(actuels["seuil_refus"])),
-    )
+    # Au millième : les seuils choisis par le coût (M5-05) peuvent être très bas, par exemple 0,004
+    g, d = st.columns(2)
+    seuil_3ds = g.number_input("Seuil 3D Secure", min_value=0.001, max_value=1.0, step=0.001, format="%.3f",
+                               value=float(actuels["seuil_3ds"]))
+    seuil_refus = d.number_input("Seuil de refus", min_value=0.001, max_value=1.0, step=0.001, format="%.3f",
+                                 value=float(actuels["seuil_refus"]))
     st.caption(f"Modèle {actuels['model_version']}")
     valides = 0 < seuil_3ds < seuil_refus <= 1
     if not valides:
@@ -60,12 +62,14 @@ def ecart(avant: float, apres: float, mieux_si_baisse: bool = True) -> str:
 lignes = [
     ("ban", "Refus", sim["avant"]["refus"], sim["apres"]["refus"], False),
     ("fingerprint", "3D Secure", sim["avant"]["3ds"], sim["apres"]["3ds"], True),
-    ("exclamation", "Fraudes manquées", sim["avant"]["fraudes_manquees"], sim["apres"]["fraudes_manquees"], True),
+    # nombre attendu (M5-09) : la vérité des dernières 24 h n'est connue que pour les alertes traitées
+    ("exclamation", "Fraudes manquées (attendues)", sim["avant"]["fraudes_manquees"],
+     sim["apres"]["fraudes_manquees"], True),
 ]
 with st.container(key="carte_simulation"):
     design.titre_carte("chart-histogram", "Effet estimé sur les dernières 24 h")
     corps = "".join(
-        f"<tr><td>{design.icone(i)} {html.escape(lib)}</td><td>{av}</td><td>{ap}</td><td>{ecart(av, ap, baisse)}</td></tr>"
+        f"<tr><td>{design.icone(i)} {html.escape(lib)}</td><td>{av:g}</td><td>{ap:g}</td><td>{ecart(av, ap, baisse)}</td></tr>"
         for i, lib, av, ap, baisse in lignes
     )
     ca, cp = sim["cout_estime"]["avant"], sim["cout_estime"]["apres"]
@@ -76,6 +80,10 @@ with st.container(key="carte_simulation"):
             f"<tbody>{corps}</tbody></table>"
             "<style>.st-key-carte_simulation td,.st-key-carte_simulation th{padding:.55rem .4rem;"
             "border-bottom:1px solid #ECE8F6}</style>")
+    if "verite_connue" in sim:
+        st.caption(f"Sur {sim['transactions']} paiements : vérité connue pour {sim['verite_connue']} (alertes "
+                   f"traitées), probabilité de fraude tirée du {sim['methode']} pour les autres. Coût attendu : "
+                   "fraudes laissées passer, clients dérangés par un 3-D Secure ou un refus, temps d'analyse.")
     if st.button("Appliquer ces seuils", type="primary", icon=":material/check:"):
         try:
             api.regler_seuils(seuil_3ds, seuil_refus)

@@ -578,23 +578,13 @@ class DemoApi:
         self._exiger("superviseur")
         if not 0 < seuil_3ds < seuil_refus <= 1:
             raise ApiError(400, "seuils_incoherents", "Il faut 0 < seuil 3DS < seuil de refus ≤ 1.")
-        if simuler:
+        if simuler:  # même calcul que l'API (ml/simulation.py, M5-09)
+            from ml.simulation import simuler_journal
+
             limite = (_maintenant() - timedelta(hours=24)).timestamp() * 1000
             recentes = [t for t in self._transactions if t["event_time"] >= limite]
-
-            def compter(s3: float, sr: float) -> dict:
-                refus = sum(1 for t in recentes if t["score"] >= sr)
-                trois_ds = sum(1 for t in recentes if s3 <= t["score"] < sr)
-                return {"refus": refus, "3ds": trois_ds, "fraudes_manquees": sum(1 for t in recentes if 0.4 <= t["score"] < s3)}
-
-            avant = compter(self._seuils["seuil_3ds"], self._seuils["seuil_refus"])
-            apres = compter(seuil_3ds, seuil_refus)
-
-            def cout(x: dict) -> float:
-                return round(x["3ds"] * 2.0 + x["refus"] * 15.0 + x["fraudes_manquees"] * 120.0, 2)
-
-            return {"simulation": True, "avant": avant, "apres": apres,
-                    "cout_estime": {"avant": cout(avant), "apres": cout(apres)}}
+            statuts = {a["transaction_id"]: a["statut"] for a in self._alertes.values()}
+            return simuler_journal(recentes, statuts, self._seuils, {"seuil_3ds": seuil_3ds, "seuil_refus": seuil_refus})
         self._seuils.update(seuil_3ds=seuil_3ds, seuil_refus=seuil_refus, maj_le=_iso(_maintenant()),
                             maj_par=self.utilisateur)
         self._tracer("modification_seuils", "seuils", f"{seuil_3ds}/{seuil_refus}")

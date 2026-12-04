@@ -16,6 +16,7 @@
 | `derive.py` | Suivi de dérive avec Evidently : données, score et PR-AUC face à l'entraînement ; chaque nuit dans le DAG et dans MLflow ; mois par mois sur le rejeu (H7) | M5-08 |
 | `verifier_import.py` | Rejoue un vrai fichier par le code de `POST /upload` et le compare au calcul hors ligne (`resultats/import.md`) | M5-07 |
 | `features.py` | Les 22 features : calcul hors ligne (`calculer_features`) et en ligne pour l'API (`ProfilCarte`), mêmes valeurs (H8) | M5-02 |
+| `simulation.py` | Simulation de l'effet des seuils sur le coût (page Réglages, `PUT /config/thresholds?simuler=true`) : vérité connue sinon score calibré, coût attendu | M5-09 |
 
 Détails des données et du découpage : [`docs/donnees.md`](../docs/donnees.md). Features : [`docs/features.md`](../docs/features.md). Hypothèses : [`docs/hypotheses.md`](../docs/hypotheses.md).
 
@@ -31,6 +32,7 @@ python -m ml.baseline
 python -m ml.features   # -> data/ml/features.parquet + resultats/features.md
 python -m ml.train      # -> modèle dans MLflow + resultats/modele_v1.md + graphiques SHAP
 python -m ml.seuils     # -> resultats/seuils.md + seuils recommandés dans MLflow
+python -m ml.simulation        # -> resultats/simulation.md (simulation des seuils contrôlée jour par jour)
 python -m ml.scenarios  # -> resultats/scenarios.md (les 5 scénarios de la démo, vérifiés avec le modèle)
 python -m ml.verifier_import   # -> resultats/import.md (page Importer comparée au calcul hors ligne)
 python -m ml.derive --historique              # -> resultats/derive.md (dérive mois par mois, H7)
