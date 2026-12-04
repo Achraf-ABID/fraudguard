@@ -95,7 +95,7 @@ def test_alertes_demo_respectent_le_contrat():
     jsonschema = pytest.importorskip("jsonschema")
     validator = jsonschema.Draft202012Validator(json.loads(SCHEMA_ALERTE.read_text(encoding="utf-8")))
     api = DemoApi("analyste")
-    alertes = api.alertes(statut="toutes")["items"]
+    alertes = list(api._alertes.values())  # documents stockés (MongoDB) : avec tenant_id
     assert alertes
     for a in alertes:
         assert not list(validator.iter_errors(a)), a["alert_id"]

@@ -99,7 +99,7 @@ with droite:
             verdict = st.radio("Verdict", ["confirmee", "fausse_alerte"], format_func=ui.STATUTS_ALERTE.get,
                                horizontal=True, label_visibility="collapsed")
             commentaire = st.text_area("Commentaire", placeholder="Ex. : client joint, il ne reconnaît pas le paiement. "
-                                       "Pas de nom ni d'adresse ici.", max_chars=1000, height=90)
+                                       "Pas de nom ni d'adresse ici.", max_chars=500, height=90)  # limite de l'API (M2-12)
             if st.form_submit_button("Enregistrer", type="primary", use_container_width=True):
                 try:
                     api.traiter_alerte(a["alert_id"], verdict, commentaire)
@@ -111,12 +111,11 @@ with droite:
     if ctx.get("statut") != "bloquee":
         with st.container(key="carte_blocage"):
             design.titre_carte("lock", "Bloquer la carte")
-            st.caption("Action séparée, avec sa propre ligne d'audit. Le motif est le numéro d'alerte.")
-            commentaire_blocage = st.text_input("Commentaire", key=f"blocage-{a['alert_id']}",
-                                                label_visibility="collapsed", placeholder="Commentaire (facultatif)")
+            st.caption(f"Action séparée, avec sa propre ligne d'audit. Le motif enregistré est le numéro "
+                       f"d'alerte ({a['alert_id']}). L'effet sur les paiements est immédiat.")
             if st.button("Bloquer la carte", key=f"bouton-blocage-{a['alert_id']}", use_container_width=True):
                 try:
-                    api.bloquer_carte(a["card_id"], motif=a["alert_id"], commentaire=commentaire_blocage)
+                    api.bloquer_carte(a["card_id"], motif=a["alert_id"])
                     st.success("Carte bloquée. Les prochains paiements seront refusés.", icon=":material/lock:")
                 except ApiError as e:
                     session.afficher_erreur(e)
