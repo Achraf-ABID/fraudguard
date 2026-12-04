@@ -8,6 +8,7 @@ Une seule liste, utilisée de deux façons :
                               -> graphe (Neo4j)
                               -> profils et taux (Redis) ---------------------> publication
                               -> Feast (écart entraînement / production) -> entraînement + seuils -> publication
+                                                                                            -> dérive (M5-08)
 
 Une étape en échec arrête tout ce qui en dépend : un modèle n'est jamais réentraîné ni publié
 sur des données qui n'ont pas passé les contrôles qualité (M3-08) ou l'écart Feast (M3-06).
@@ -58,6 +59,8 @@ ETAPES: tuple[Etape, ...] = (
           "{python} -m features.preparer && {python} -m features.ecart", ("gold",)),
     Etape("entrainement", "Réentraînement du modèle (M5-03, M5-04), puis seuils choisis par le coût (M5-05)",
           "{python} -m ml.donnees --source s3 && {python} -m ml.train && {python} -m ml.seuils", ("feast",)),
+    Etape("derive", "Suivi de dérive Evidently (M5-08) : données et score des 7 derniers jours, PR-AUC ; échec = alerte",
+          "{python} -m ml.derive --date-calcul {date_calcul} --source gold --echec-si-alerte", ("entrainement",)),
     Etape("publication", "Vérifie et affiche ce que l'API sert : modèle champion, seuils, profils",
           "{python} -m dags.publication", ("entrainement", "profils")),
 )
