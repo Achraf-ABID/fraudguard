@@ -32,9 +32,9 @@ continuent (une panne de Neo4j n'empêche pas l'entrepôt de Superset d'être à
   que s'il fait au moins aussi bien que l'actuel. `publication` vérifie et affiche la version servie ;
 - **profils** : taux de fraude de la nuit et fiches de cartes dans Redis (`docs/redis_keys.md`) ;
 - **seuils** : après chaque entraînement, `ml.seuils` (M5-05) recalcule les seuils qui minimisent le coût et les
-  écrit en étiquettes de la version « champion » dans MLflow. `publication` affiche ces seuils recommandés à côté
-  de ceux que l'API applique (`SEUIL_3DS`, `SEUIL_REFUS`) et signale s'ils diffèrent. Quand
-  `PUT /config/thresholds` (M2-12, PR n°44) sera fusionné, l'envoi automatique à l'API tiendra en une ligne.
+  écrit en étiquettes de la version « champion » dans MLflow. L'API les applique d'elle-même avec ce modèle
+  (PR n°47), sauf si `SEUIL_3DS` / `SEUIL_REFUS` sont définis ou si la banque a réglé les siens
+  (`PUT /config/thresholds`). `publication` affiche les seuils recommandés et ceux que l'API applique par défaut.
 
 Réglages : retries 1 (après 5 min), 2 h maximum par étape, deux nuits ne tournent jamais en même temps, pas de
 rattrapage des nuits passées au premier démarrage.
