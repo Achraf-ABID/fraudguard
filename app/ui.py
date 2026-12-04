@@ -94,3 +94,29 @@ def action_audit(code: str | None) -> str:
     if not code:
         return "—"
     return ACTIONS_AUDIT.get(code, code.replace("_", " ").capitalize())
+
+
+def resume_export_rgpd(doc: dict) -> list[tuple[str, str, str]]:
+    """Ce que contient l'export RGPD (POST /rgpd/{id}/export), pour l'afficher avant de le remettre au client."""
+    return [
+        ("document-signed", "Demande", f"n° {doc.get('demande_id', '—')}"),
+        ("credit-card", "Cartes", str(len(doc.get("cartes") or []))),
+        ("receipt", "Paiements", str(len(doc.get("transactions") or []))),
+        ("bell-ring", "Alertes", str(len(doc.get("alertes") or []))),
+        ("time-past", "Généré le", date_iso(doc.get("genere_le"))),
+    ]
+
+
+def effets_effacement(reponse: dict) -> list[str]:
+    """Les effets d'un effacement (POST /rgpd/{id}/erase), en phrases."""
+    e = reponse.get("effets") or {}
+    lignes = [f"{e.get('cartes_dissociees', 0)} carte(s) dissociée(s) du client"]
+    if "cles_redis_supprimees" in e:
+        lignes.append(f"{e['cles_redis_supprimees']} profil(s) de carte supprimé(s) du cache (Redis)")
+    if "commentaires_effaces" in e:
+        lignes.append(f"{e['commentaires_effaces']} commentaire(s) d'analyste effacé(s) dans les alertes")
+    if e.get("graphe"):
+        lignes.append("client retiré du graphe (Neo4j)")
+    if reponse.get("conservation_legale"):
+        lignes.append(reponse["conservation_legale"][:1].upper() + reponse["conservation_legale"][1:])
+    return lignes

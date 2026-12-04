@@ -34,6 +34,8 @@ MARCHANDS = ["Rippin, Kub and Mann", "Heller, Gutmann and Zieme", "Lind-Buckridg
 TENANT = "banque-demo"
 MODELE = "demo-heuristique@0"
 
+CONSERVATION = "transactions conservées anonymisées (obligation légale)"  # même texte que api/routes_rgpd.py
+
 
 def _iso(dt: datetime) -> str:
     return dt.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -57,6 +59,7 @@ class DemoApi:
         self._seuils = {"seuil_3ds": 0.50, "seuil_refus": 0.85,
                         "maj_le": _iso(_maintenant() - timedelta(days=2)), "maj_par": "superviseur"}
         self._audit: list[dict] = []
+        self._demandes_rgpd = 0  # table rgpd_demandes de M1
         self._clients: dict[int, dict] = {}
         self._cartes: dict[str, dict] = {}
         self._transactions: list[dict] = []
@@ -182,7 +185,8 @@ class DemoApi:
     def _tracer(self, action: str, objet: str, objet_id: str | int | None = None, client_id: int | None = None,
                 motif: str | None = None) -> None:
         """Une ligne d'audit comme l'API (docs/api.md § 1.6) : des identifiants, jamais de donnée personnelle."""
-        self._audit.append({"utilisateur": self.utilisateur, "role": self.role, "action": action, "objet": objet,
+        self._audit.append({"audit_id": len(self._audit) + 1, "utilisateur": self.utilisateur, "role": self.role,
+                            "action": action, "objet": objet,
                             "objet_id": None if objet_id is None else str(objet_id), "client_id": client_id,
                             "motif": motif, "fait_le": _iso(_maintenant()), "ip": "127.0.0.1"})
 
@@ -497,35 +501,63 @@ class DemoApi:
         return {"noeuds": list(noeuds.values()), "liens": liens}
 
     def audit(self, **filtres) -> dict:
+        """Comme GET /audit (M2-12) : filtres utilisateur, action, client, dates (incluses) ; lire est tracé."""
         self._exiger("superviseur")
+        depuis, jusqua = filtres.get("depuis"), filtres.get("jusqua")
         items = [a for a in reversed(self._audit)
-                 if all(not v or str(a.get(k)) == str(v) for k, v in filtres.items() if k in ("utilisateur", "action", "client_id"))]
+                 if all(not filtres.get(k) or str(a.get(k)) == str(filtres[k]) for k in ("utilisateur", "action",
+                                                                                          "client_id"))
+                 and (not depuis or a["fait_le"][:10] >= str(depuis))
+                 and (not jusqua or a["fait_le"][:10] <= str(jusqua))]
+        self._tracer("lecture_audit", "audit")  # après la lecture, comme l'API : pas de boucle
         return {"items": items[:200], "next_cursor": None}
 
     def rgpd_export(self, client_id: int) -> bytes:
+        """Même document que POST /rgpd/{id}/export (M2-11) : tout, en clair, puisque c'est la demande du client."""
         self._exiger("superviseur")
         c = self._client(client_id)
         cartes = [k for k in self._cartes.values() if k["client_id"] == c["client_id"]]
         ids = {k["card_id"] for k in cartes}
         self._tracer("export_rgpd", "client", c["client_id"], c["client_id"])
-        doc = {"client": c, "cartes": cartes,
-               "transactions": [t for t in self._transactions if t["card_id"] in ids],
-               "alertes": [a for a in self._alertes.values() if a["card_id"] in ids]}
+        self._demandes_rgpd += 1
+        champs_tx = ("transaction_id", "card_id", "event_time", "amount", "category", "merchant", "decision", "score")
+        doc = {
+            "demande_id": self._demandes_rgpd, "genere_le": _iso(_maintenant()), "banque": TENANT,
+            "client": {"client_id": c["client_id"], **{k: c.get(k) for k in ("prenom", "nom", "adresse",
+                                                                             "date_naissance", "metier", "ville")},
+                       "tranche_age": self._tranche_age(c)},
+            "cartes": [{"card_id": k["card_id"], "numero": f"**** {k['derniers_4']}", "statut": k["statut"]}
+                       for k in cartes],
+            "transactions": [{**{f: t.get(f) for f in champs_tx}, "model_version": MODELE}
+                             for t in self._transactions if t["card_id"] in ids],
+            "alertes": [{k: v for k, v in a.items() if k != "tenant_id"}
+                        for a in self._alertes.values() if a["card_id"] in ids],
+            "conservation": CONSERVATION,
+        }
         return json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8")
 
     def rgpd_effacer(self, client_id: int, motif: str) -> dict:
+        """Même réponse que POST /rgpd/{id}/erase (M2-11) : identité supprimée, cartes dissociées, copies nettoyées."""
         self._exiger("superviseur")
         if not (motif or "").strip():
             raise ApiError(400, "motif_obligatoire", "Le motif de la demande est obligatoire.")
         c = self._client(client_id)
+        self._tracer("effacement_rgpd", "client", c["client_id"], c["client_id"], motif)
         cartes = [k for k, v in self._cartes.items() if v["client_id"] == c["client_id"]]
+        commentaires = 0
+        for a in self._alertes.values():  # un commentaire d'analyste peut contenir des données personnelles
+            if a["card_id"] in cartes and a.get("commentaire"):
+                a["commentaire"] = None
+                commentaires += 1
         for k in cartes:
             del self._cartes[k]
         del self._clients[c["client_id"]]
-        self._tracer("effacement_rgpd", "client", c["client_id"], c["client_id"], motif)
-        return {"demande_id": len(self._audit), "statut": "traitee",
-                "effets": {"identite_supprimee": True, "cartes_dissociees": len(cartes)},
-                "conservation_legale": "transactions conservées anonymisées (obligation légale)"}
+        self._demandes_rgpd += 1
+        return {"demande_id": self._demandes_rgpd, "statut": "traitee",
+                "effets": {"identite_supprimee": True, "cartes_dissociees": len(cartes),
+                           "cles_redis_supprimees": len(cartes), "commentaires_effaces": commentaires,
+                           "graphe": True},
+                "conservation_legale": CONSERVATION}
 
     def seuils(self) -> dict:
         self._exiger("superviseur")

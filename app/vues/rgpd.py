@@ -1,8 +1,10 @@
-"""RGPD : droit d'accès (export) et droit à l'effacement (POST /rgpd/{client_id}/…). Réservé au superviseur."""
+"""RGPD : droit d'accès (export) et droit à l'effacement (POST /rgpd/{client_id}/…, M2-11). Réservé au superviseur."""
+
+import json
 
 import streamlit as st
 
-from app import design, session
+from app import design, session, ui
 from app.client import ApiError
 
 session.exiger("superviseur")
@@ -28,6 +30,8 @@ with acces, st.container(key="carte_rgpd_acces"):
             session.afficher_erreur(e)
     export = st.session_state.get("export_rgpd")
     if export and export[0] == client_id:
+        resume = ui.resume_export_rgpd(json.loads(export[1]))
+        st.html(design.infos([(icone, libelle, valeur) for icone, libelle, valeur in resume]))
         st.download_button(f"Télécharger rgpd-{client_id}.json", export[1], file_name=f"rgpd-{client_id}.json",
                            mime="application/json", type="primary", icon=":material/download:")
 
@@ -44,8 +48,12 @@ with effacement, st.container(key="carte_rgpd_effacement"):
             else:
                 try:
                     r = api.rgpd_effacer(int(client_id), motif.strip())
-                    st.success(f"Demande n° {r['demande_id']} traitée : identité supprimée, "
-                               f"{r['effets']['cartes_dissociees']} carte(s) dissociée(s). {r['conservation_legale']}.",
-                               icon=":material/check_circle:")
+                    st.success(f"Demande n° {r['demande_id']} traitée : identité supprimée.", icon=":material/check_circle:")
+                    st.html('<ul class="fg-doux">' + "".join(f"<li>{ligne}</li>" for ligne in ui.effets_effacement(r))
+                            + "</ul>")
+                    if r.get("a_reprendre"):
+                        st.error("Attention : identité effacée, mais des copies restent à nettoyer : "
+                                 + ", ".join(r["a_reprendre"]) + ". Prévenez Achraf (M2) pour relancer le nettoyage.",
+                                 icon=":material/error:")
                 except ApiError as e:
                     session.afficher_erreur(e)
