@@ -78,7 +78,7 @@ rapport.a_etiquette                         # True si la colonne is_fraud est pr
 ```
 
 Ce qui est vérifié : encodage UTF-8, fichier non vide, colonnes Sparkov présentes, format de la date,
-numéro de carte (12 à 19 chiffres), montant positif, latitudes et longitudes plausibles, `city_pop` entier,
+numéro de carte (11 à 19 chiffres, Sparkov a des cartes Maestro à 11 chiffres), montant positif, latitudes et longitudes plausibles, `city_pop` entier,
 `is_fraud` égal à 0 ou 1 s'il est présent, 100 000 lignes au maximum. Une catégorie inconnue de Sparkov
 donne un avertissement, pas une erreur. La vérification s'arrête après 20 erreurs.
 
