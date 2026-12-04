@@ -1,0 +1,287 @@
+{
+  "mois": [
+    {
+      "mois": "2020-06",
+      "lignes": 30058,
+      "fraudes": 133,
+      "taux_fraude": 0.00442,
+      "part_features_derivees": 0.2727,
+      "features_derivees": [
+        "jour_semaine",
+        "nb_tx_24h",
+        "nb_tx_30j",
+        "minutes_depuis_derniere_tx",
+        "taux_fraude_commercant",
+        "taux_fraude_categorie"
+      ],
+      "distance_score": 0.0192,
+      "pr_auc": 0.9741,
+      "ecart": -0.013,
+      "statut": "ok"
+    },
+    {
+      "mois": "2020-07",
+      "lignes": 85848,
+      "fraudes": 321,
+      "taux_fraude": 0.00374,
+      "part_features_derivees": 0.2273,
+      "features_derivees": [
+        "jour_semaine",
+        "nb_tx_30j",
+        "activite_24h_vs_30j",
+        "taux_fraude_commercant",
+        "taux_fraude_categorie"
+      ],
+      "distance_score": 0.03,
+      "pr_auc": 0.9549,
+      "ecart": -0.0322,
+      "statut": "ok"
+    },
+    {
+      "mois": "2020-08",
+      "lignes": 88759,
+      "fraudes": 415,
+      "taux_fraude": 0.00468,
+      "part_features_derivees": 0.1818,
+      "features_derivees": [
+        "nb_tx_30j",
+        "activite_24h_vs_30j",
+        "taux_fraude_commercant",
+        "taux_fraude_categorie"
+      ],
+      "distance_score": 0.0191,
+      "pr_auc": 0.9762,
+      "ecart": -0.0109,
+      "statut": "ok"
+    },
+    {
+      "mois": "2020-09",
+      "lignes": 69533,
+      "fraudes": 340,
+      "taux_fraude": 0.00489,
+      "part_features_derivees": 0.2727,
+      "features_derivees": [
+        "jour_semaine",
+        "nb_tx_24h",
+        "montant_24h",
+        "activite_24h_vs_30j",
+        "taux_fraude_commercant",
+        "taux_fraude_categorie"
+      ],
+      "distance_score": 0.0145,
+      "pr_auc": 0.9741,
+      "ecart": -0.013,
+      "statut": "ok"
+    },
+    {
+      "mois": "2020-10",
+      "lignes": 69348,
+      "fraudes": 384,
+      "taux_fraude": 0.00554,
+      "part_features_derivees": 0.3182,
+      "features_derivees": [
+        "nb_tx_24h",
+        "montant_24h",
+        "nb_tx_30j",
+        "activite_24h_vs_30j",
+        "minutes_depuis_derniere_tx",
+        "taux_fraude_commercant",
+        "taux_fraude_categorie"
+      ],
+      "distance_score": 0.007,
+      "pr_auc": 0.9777,
+      "ecart": -0.0094,
+      "statut": "ok"
+    },
+    {
+      "mois": "2020-11",
+      "lignes": 72635,
+      "fraudes": 294,
+      "taux_fraude": 0.00405,
+      "part_features_derivees": 0.2273,
+      "features_derivees": [
+        "jour_semaine",
+        "nb_tx_24h",
+        "nb_tx_30j",
+        "taux_fraude_commercant",
+        "taux_fraude_categorie"
+      ],
+      "distance_score": 0.023,
+      "pr_auc": 0.9734,
+      "ecart": -0.0137,
+      "statut": "ok"
+    },
+    {
+      "mois": "2020-12",
+      "lignes": 139538,
+      "fraudes": 258,
+      "taux_fraude": 0.00185,
+      "part_features_derivees": 0.4091,
+      "features_derivees": [
+        "jour_semaine",
+        "nb_tx_1h",
+        "nb_tx_24h",
+        "montant_24h",
+        "nb_tx_30j",
+        "activite_24h_vs_30j",
+        "minutes_depuis_derniere_tx",
+        "taux_fraude_commercant",
+        "taux_fraude_categorie"
+      ],
+      "distance_score": 0.0523,
+      "pr_auc": 0.9629,
+      "ecart": -0.0242,
+      "statut": "ok"
+    }
+  ],
+  "rejeu": {
+    "derive": {
+      "colonnes": {
+        "montant": {
+          "distance": 0.0092,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "heure": {
+          "distance": 0.0052,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "distance_km": {
+          "distance": 0.0047,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "city_pop": {
+          "distance": 0.0035,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "nb_tx_1h": {
+          "distance": 0.0489,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "nb_tx_24h": {
+          "distance": 0.1381,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "montant_24h": {
+          "distance": 0.0747,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "nb_tx_30j": {
+          "distance": 0.2024,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "montant_moyen_30j": {
+          "distance": 0.0245,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "montant_ecart_type_30j": {
+          "distance": 0.0218,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "ratio_montant_moyenne_30j": {
+          "distance": 0.0077,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "ecart_montant_30j": {
+          "distance": 0.0097,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "activite_24h_vs_30j": {
+          "distance": 0.0222,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "minutes_depuis_derniere_tx": {
+          "distance": 0.061,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "part_categorie_30j": {
+          "distance": 0.0177,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "taux_fraude_commercant": {
+          "distance": 0.1978,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "taux_fraude_categorie": {
+          "distance": 0.2271,
+          "methode": "wasserstein",
+          "derive": true
+        },
+        "score": {
+          "distance": 0.0275,
+          "methode": "wasserstein",
+          "derive": false
+        },
+        "categorie": {
+          "distance": 0.0108,
+          "methode": "jensenshannon",
+          "derive": false
+        },
+        "nuit": {
+          "distance": 0.0028,
+          "methode": "jensenshannon",
+          "derive": false
+        },
+        "jour_semaine": {
+          "distance": 0.1114,
+          "methode": "jensenshannon",
+          "derive": true
+        },
+        "tranche_age": {
+          "distance": 0.0064,
+          "methode": "jensenshannon",
+          "derive": false
+        },
+        "commercant_deja_vu_30j": {
+          "distance": 0.0101,
+          "methode": "jensenshannon",
+          "derive": false
+        }
+      },
+      "features_derivees": [
+        "jour_semaine",
+        "nb_tx_24h",
+        "nb_tx_30j",
+        "taux_fraude_commercant",
+        "taux_fraude_categorie"
+      ],
+      "part_features_derivees": 0.2273,
+      "derive_donnees": false,
+      "distance_score": 0.0275,
+      "derive_score": false,
+      "lignes_reference": 30000,
+      "lignes_courant": 555719
+    },
+    "performance": {
+      "lignes": 555719,
+      "fraudes": 2145,
+      "pr_auc": 0.9706,
+      "pr_auc_reference": 0.9871,
+      "ecart": -0.0165,
+      "baisse": false
+    },
+    "statut": "ok"
+  },
+  "h7": {
+    "pr_auc_validation": 0.9871,
+    "pr_auc_rejeu": 0.9706,
+    "ecart": -0.0165,
+    "validee": true
+  },
+  "version": "lightgbm-fraudguard@2"
+}
