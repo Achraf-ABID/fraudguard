@@ -85,20 +85,24 @@ def test_reponse_de_l_api():
 
 def test_controle_la_methode_provisoire_ne_voit_pas_les_fraudes_rattrapees():
     score, y, montants = _jeu(60_000, graine=3)
-    jours = [(f"j{i}", score[i::20], y[i::20], montants[i::20]) for i in range(20)]
+    jours = [(f"j{i}", score[i::40], y[i::40], montants[i::40]) for i in range(40)]
     c = Calibration.apprendre(*_jeu(60_000, graine=4)[:2])
     res = simulation.controler(jours, (0.5, 0.9), c, {"plus strict": (0.2, 0.6)})
-    s = res["paires"]["plus strict"]
-    assert s["ecart_reel_total"] < 0  # baisser les seuils fait gagner de l'argent ici
-    assert s["score calibré (M5-09)"]["ecart_simule_total"] < 0
-    assert s["alertes traitées seulement"]["ecart_simule_total"] > 0  # elle conseille l'inverse
-    assert s["score calibré (M5-09)"]["bon_sens"] > s["alertes traitées seulement"]["bon_sens"]
+    assert res["jours"] == 40 and res["semaines"] == 6
+    assert res["reel"]["plus strict"] < 0  # baisser les seuils fait gagner de l'argent ici
+    aucune = res["cas"]["aucune alerte traitée"]
+    assert aucune[simulation.M509]["reglages"]["plus strict"]["simule"] < 0
+    assert aucune[simulation.PROVISOIRE]["reglages"]["plus strict"]["simule"] > 0  # elle conseille l'inverse
+    assert aucune[simulation.M509]["bon_sens_semaines"] > aucune[simulation.PROVISOIRE]["bon_sens_semaines"]
+    # toute la vérité des alertes : M5-09 garde l'avantage, la provisoire ne voit toujours pas les fraudes acceptées
+    toutes = res["cas"]["toutes traitées"]
+    assert toutes[simulation.M509]["bon_sens_semaines"] >= toutes[simulation.PROVISOIRE]["bon_sens_semaines"]
 
     complet = {"version": "test@1", "avant": (0.5, 0.9), "controle": res,
                "calibration_rejeu": [{"mois": "2020-07", "paiements": 10, "fraudes": 2, "calibre": 2.1, "brut": 3.0}]}
     complet["conclusion"] = simulation.conclusion(complet)
     texte = simulation.rapport(complet)
-    assert "| plus strict |" in texte and "## Conclusion" in texte
+    assert "| aucune alerte traitée |" in texte and "## Conclusion" in texte and "**réel**" in texte
 
 
 def test_de_bout_en_bout(tmp_path, monkeypatch):
@@ -124,5 +128,6 @@ def test_de_bout_en_bout(tmp_path, monkeypatch):
     assert simulation.main(["--tracking-uri", "x", "--sortie", str(sortie)]) == 0
     res = json.loads(sortie.with_suffix(".json").read_text(encoding="utf-8"))
     assert res["controle"]["jours"] == 20 and res["avant"] == [0.004, 0.13]
-    assert set(res["controle"]["paires"]) == set(simulation.PAIRES)
+    assert set(res["controle"]["reel"]) == set(simulation.PAIRES)
+    assert set(res["controle"]["cas"]) == set(simulation.TRAITEES)
     assert "## Conclusion" in sortie.read_text(encoding="utf-8")

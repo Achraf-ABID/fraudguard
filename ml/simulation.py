@@ -180,80 +180,108 @@ PAIRES = {  # réglages comparés au réglage recommandé, comme on les essaiera
 }
 
 
-def methodes(score, y, montants, avant: tuple, calibration: Calibration) -> dict:
-    """Probabilités de fraude selon chaque méthode, pour une journée (vérité réelle : y)."""
-    alertes_avant = np.asarray(score) >= avant[0]
+REEL = "réel"
+M509 = "M5-09 : vérité connue + score calibré"
+BRUT = "vérité connue + score brut"
+PROVISOIRE = "provisoire : vérité connue, aucune fraude ailleurs"
+TRAITEES = {"aucune alerte traitée": 0.0, "la moitié traitée": 0.5, "toutes traitées": 1.0}
+
+
+def methodes(score, y, avant: tuple, calibration: Calibration, traitees) -> dict:
+    """Probabilités de fraude selon chaque méthode pour une journée.
+
+    traitees : alertes du réglage actuel déjà traitées par un analyste (leur vérité est connue).
+    """
+    y = np.asarray(y, dtype=float)
+    verite = np.where(traitees, y, np.nan)
     return {
-        "réel (vérité complète)": np.asarray(y, dtype=float),
-        "score calibré (M5-09)": probabilites(score, None, calibration),
-        "score brut": probabilites(score, None, None),
-        # méthode provisoire de l'API : vérité des seules alertes traitées, aucune fraude ailleurs
-        "alertes traitées seulement": np.where(alertes_avant, np.asarray(y, dtype=float), 0.0),
+        REEL: y,
+        M509: probabilites(score, verite, calibration),
+        BRUT: probabilites(score, verite, None),
+        PROVISOIRE: np.where(traitees, y, 0.0),  # calcul provisoire de l'API avant M5-09
     }
 
 
-def controler(jours: list[tuple], avant: tuple, calibration: Calibration, paires=PAIRES) -> dict:
-    """jours : [(date, score, y, montants)]. Coût simulé contre coût réel, jour par jour, pour chaque réglage."""
-    noms = list(methodes([0.0], [0], [0.0], avant, calibration))
-    lignes = []
+def controler(jours: list[tuple], avant: tuple, calibration: Calibration, paires=PAIRES, traitees=TRAITEES,
+              graine: int = 0) -> dict:
+    """jours : [(date, score, y, montants)] dans l'ordre. Écart de coût simulé contre réel, pour chaque réglage.
+
+    Une estimation se juge sur la durée : un jour donné, une seule fraude de plus ou de moins change le signe de
+    l'écart réel. On compare donc le total sur la période et le sens de l'écart semaine par semaine.
+    """
+    rng = np.random.default_rng(graine)
+    ecarts = {}  # (cas, méthode, réglage) -> écart par jour
     for jour, score, y, montants in jours:
-        for nom_paire, apres in paires.items():
-            ligne = {"jour": str(jour), "reglage": nom_paire}
-            for nom, p in methodes(score, y, montants, avant, calibration).items():
+        tirage = rng.random(len(score))
+        for cas, part in traitees.items():
+            traite = (np.asarray(score) >= avant[0]) & (tirage < part)
+            probas = methodes(score, y, avant, calibration, traite)
+            for nom, p in probas.items():
                 ca = simuler(score, montants, *avant, p)["cout"]
-                cp = simuler(score, montants, *apres, p)["cout"]
-                ligne[nom] = {"avant": ca, "apres": cp, "ecart": round(cp - ca, 2)}
-            lignes.append(ligne)
-    reel = "réel (vérité complète)"
-    synthese = {}
-    for nom_paire in paires:
-        sous = [x for x in lignes if x["reglage"] == nom_paire]
-        vrai_ecart = np.array([x[reel]["ecart"] for x in sous])
-        synthese[nom_paire] = {"ecart_reel_total": round(float(vrai_ecart.sum()), 2)}
-        for nom in noms[1:]:
-            est = np.array([x[nom]["ecart"] for x in sous])
-            utiles = vrai_ecart != 0
-            synthese[nom_paire][nom] = {
-                "ecart_simule_total": round(float(est.sum()), 2),
-                # bon conseil : la simulation dit dans quel sens va le coût, comme la réalité
-                "bon_sens": round(float((np.sign(est[utiles]) == np.sign(vrai_ecart[utiles])).mean()), 4)
-                if utiles.any() else None,
-                "erreur_mediane": round(float(np.median(np.abs(est - vrai_ecart))), 2),
-            }
-    return {"methodes": noms, "jours": len(jours), "paires": synthese, "detail": lignes}
+                for reglage, apres in paires.items():
+                    ecarts.setdefault((cas, nom, reglage), []).append(simuler(score, montants, *apres, p)["cout"] - ca)
+    semaine = np.arange(len(jours)) // 7
+
+    def par_semaine(v):
+        return np.bincount(semaine, weights=np.asarray(v))
+
+    resultats = {}
+    for cas in traitees:
+        resultats[cas] = {}
+        for nom in (M509, BRUT, PROVISOIRE):
+            bons, total = 0, 0
+            lignes = {}
+            for reglage in paires:
+                reel = np.asarray(ecarts[(cas, REEL, reglage)])
+                est = np.asarray(ecarts[(cas, nom, reglage)])
+                rs, es = par_semaine(reel), par_semaine(est)
+                bons += int((np.sign(rs) == np.sign(es)).sum())
+                total += len(rs)
+                lignes[reglage] = {"simule": round(float(est.sum()), 2), "reel": round(float(reel.sum()), 2)}
+            resultats[cas][nom] = {"reglages": lignes, "bon_sens_semaines": round(bons / total, 4) if total else None}
+    reels = {r: round(float(np.sum(ecarts[(next(iter(traitees)), REEL, r)])), 2) for r in paires}
+    return {"jours": len(jours), "semaines": int(semaine.max()) + 1 if len(jours) else 0, "reel": reels,
+            "cas": resultats}
+
+
+def _k(v: float) -> str:
+    return f"{v:+,.0f}".replace(",", " ")
 
 
 def rapport(res: dict) -> str:
     av = res["avant"]
     c = res["calibration_rejeu"]
+    ctl = res["controle"]
+    paires = list(ctl["reel"])
     lignes = [
         f"# Simulation de l'effet des seuils sur le coût (M5-09) — modèle {res['version']}",
         "",
-        (f"Contrôle sur les {res['controle']['jours']} jours de la période rejouée (fraudTest). Chaque jour joue le "
-         "rôle des « dernières 24 h » de la page Réglages : on simule le passage du réglage recommandé "
-         f"({av[0]} / {av[1]}) à un autre, puis on compare au coût **réel** du même jour (vérité complète, connue "
-         "après coup). Coût à trois zones de M5-05."),
+        (f"Contrôle sur les {ctl['jours']} jours de la période rejouée (fraudTest). Chaque jour joue le rôle des "
+         "« dernières 24 h » de la page Réglages : on simule le passage du réglage recommandé "
+         f"({av[0]} / {av[1]}) à un autre, puis on compare au coût **réel** (vérité complète, connue après coup). "
+         "Coût à trois zones de M5-05."),
         "",
-        "Méthodes comparées :",
-        ("- **score calibré (M5-09)** : vérité connue sinon probabilité de fraude par tranche de score, apprise sur "
-         "la validation ;"),
-        "- **score brut** : le score du modèle pris comme probabilité ;",
-        ("- **alertes traitées seulement** : méthode provisoire de l'API, vérité des alertes du réglage actuel "
-         "(toutes supposées traitées), aucune fraude parmi les paiements acceptés."),
+        ("Sur les dernières 24 h, la vérité n'est connue que pour les alertes déjà traitées par un analyste. Trois "
+         "cas : aucune alerte encore traitée, la moitié, toutes. Méthodes :"),
+        "- **M5-09** : vérité des alertes traitées, sinon probabilité de fraude par tranche de score (calibrée sur la validation) ;",
+        "- **score brut** : idem, mais le score du modèle pris tel quel comme probabilité ;",
+        "- **provisoire** : calcul de l'API avant M5-09, vérité des alertes traitées et aucune fraude ailleurs.",
         "",
-        ("| Réglage essayé | Écart réel sur la période | Méthode | Écart simulé | Bon sens du conseil "
-         "| Erreur médiane / jour |"),
-        "|---|---:|---|---:|---:|---:|",
+        "Écart de coût sur toute la période si l'on passait au réglage essayé (positif = plus cher) :",
+        "",
+        "| Vérité disponible | Méthode | " + " | ".join(paires) + " | Bon sens, semaine par semaine |",
+        "|---|---|" + "---:|" * len(paires) + "---:|",
+        "| — | **réel** | " + " | ".join(f"**{_k(ctl['reel'][r])}**" for r in paires) + " | — |",
     ]
-    for paire, s in res["controle"]["paires"].items():
-        for i, nom in enumerate(res["controle"]["methodes"][1:]):
-            m = s[nom]
-            debut = f"| {paire} | {s['ecart_reel_total']:+,.0f}" if i == 0 else "| |"
-            sens = "—" if m["bon_sens"] is None else f"{m['bon_sens']:.0%}"
-            lignes.append(f"{debut} | {nom} | {m['ecart_simule_total']:+,.0f} | {sens} | {m['erreur_mediane']:,.0f} |")
+    for cas, meth in ctl["cas"].items():
+        for i, (nom, m) in enumerate(meth.items()):
+            debut = f"| {cas}" if i == 0 else "|"
+            cellules = " | ".join(_k(m["reglages"][r]["simule"]) for r in paires)
+            lignes.append(f"{debut} | {nom} | {cellules} | {m['bon_sens_semaines']:.0%} |")
     lignes += [
         "",
-        "« Bon sens du conseil » : part des jours où la simulation annonce, comme la réalité, que le coût monte ou baisse.",
+        (f"« Bon sens » : part des semaines (×{len(paires)} réglages) où la simulation annonce, comme la réalité, "
+         "que le coût monte ou baisse."),
         "",
         "## Calibration : fraudes attendues contre fraudes réelles sur la période rejouée",
         "",
@@ -270,16 +298,19 @@ def rapport(res: dict) -> str:
 
 
 def conclusion(res: dict) -> str:
-    noms = res["controle"]["methodes"]
-    cal, prov = noms[1], noms[3]
-    sens = {n: np.mean([s[n]["bon_sens"] for s in res["controle"]["paires"].values() if s[n]["bon_sens"] is not None])
-            for n in noms[1:]}
+    cas = res["controle"]["cas"]
+    aucune, moitie = cas["aucune alerte traitée"], cas["la moitié traitée"]
     tot = res["calibration_rejeu"]
     reel, attendu = sum(m["fraudes"] for m in tot), sum(m["calibre"] for m in tot)
-    return (f"La simulation calibrée donne le bon sens du conseil {sens[cal]:.0%} des jours en moyenne, contre "
-            f"{sens[prov]:.0%} pour la méthode provisoire (alertes traitées seulement). Sur la période rejouée, elle "
-            f"attend {attendu:,.0f} fraudes pour {reel:,} réelles : la calibration est apprise sur la validation, "
-            "où la fraude est plus fréquente ; ml.seuils la réapprend chaque nuit avec le modèle.")
+    return (f"Quand aucune alerte n'est encore traitée (le cas normal pour des paiements de moins de 24 h), la "
+            f"simulation M5-09 donne le bon sens {aucune[M509]['bon_sens_semaines']:.0%} des semaines, contre "
+            f"{aucune[PROVISOIRE]['bon_sens_semaines']:.0%} pour le calcul provisoire et "
+            f"{aucune[BRUT]['bon_sens_semaines']:.0%} pour le score brut ; avec la moitié des alertes traitées : "
+            f"{moitie[M509]['bon_sens_semaines']:.0%} contre {moitie[PROVISOIRE]['bon_sens_semaines']:.0%}. "
+            "Quand toutes les alertes sont traitées, les méthodes se rejoignent : avec les seuils recommandés, "
+            "presque toutes les fraudes déclenchent une alerte. La calibration attend "
+            f"{attendu:,.0f} fraudes pour {reel:,} réelles sur la période rejouée ; ml.seuils la réapprend chaque "
+            "nuit avec le modèle.")
 
 
 def main(argv=None) -> int:
