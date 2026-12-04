@@ -32,6 +32,7 @@ MARCHANDS = ["Rippin, Kub and Mann", "Heller, Gutmann and Zieme", "Lind-Buckridg
              "Keeling-Crist", "Stokes, Christiansen and Sipes", "Kirlin and Sons", "Haley Group"]
 
 TENANT = "banque-demo"
+COMMENTAIRE_MAX = 500  # limite de PATCH /alerts/{id} dans l'API (M2-12)
 MODELE = "demo-heuristique@0"
 
 CONSERVATION = "transactions conservées anonymisées (obligation légale)"  # même texte que api/routes_rgpd.py
@@ -390,25 +391,36 @@ class DemoApi:
         items = [a for a in self._alertes.values()
                  if (statut == "toutes" or a["statut"] == statut) and (not card_id or a["card_id"] == card_id)]
         items.sort(key=lambda a: (-a["score"], a["cree_le"]))
-        return {"items": items[:200], "next_cursor": None}
+        return {"items": [self._vue_alerte(a) for a in items[:200]], "next_cursor": None}
 
-    def alerte(self, alert_id: str) -> dict:
-        self._exiger("testeur")
+    @staticmethod
+    def _vue_alerte(alerte: dict) -> dict:
+        """Comme l'API (M2-12) : le document de la base, sans le tenant_id (il vient du jeton)."""
+        return {k: v for k, v in alerte.items() if k != "tenant_id"}
+
+    def _alerte_stockee(self, alert_id: str) -> dict:
         if alert_id not in self._alertes:
             raise ApiError(404, "alerte_inconnue", "Alerte introuvable.")
         return self._alertes[alert_id]
 
+    def alerte(self, alert_id: str) -> dict:
+        self._exiger("testeur")
+        return self._vue_alerte(self._alerte_stockee(alert_id))
+
     def traiter_alerte(self, alert_id: str, statut: str, commentaire: str = "") -> dict:
         self._exiger("analyste")
-        alerte = self.alerte(alert_id)
+        alerte = self._alerte_stockee(alert_id)
         if statut not in ("confirmee", "fausse_alerte"):
             raise ApiError(400, "statut_invalide", "Statut attendu : confirmee ou fausse_alerte.")
+        if len(commentaire or "") > COMMENTAIRE_MAX:
+            raise ApiError(422, "corps_invalide", f"Commentaire trop long ({COMMENTAIRE_MAX} caractères au plus).")
         if alerte["statut"] != "ouverte":
             raise ApiError(409, "alerte_deja_traitee", "Cette alerte a déjà été traitée.")
         alerte.update(statut=statut, commentaire=commentaire or None, traitee_par=self.utilisateur,
                       traitee_le=_iso(_maintenant()))
-        self._tracer("traitement_alerte", "alerte", alert_id, self._cartes.get(alerte["card_id"], {}).get("client_id"))
-        return alerte
+        self._tracer("traitement_alerte", "alerte", alert_id, self._cartes.get(alerte["card_id"], {}).get("client_id"),
+                     statut)  # comme l'API : le motif de la ligne d'audit est le verdict
+        return self._vue_alerte(alerte)
 
     def importer(self, nom_fichier: str, contenu: bytes) -> dict:
         """Même réponse que POST /upload (api/import_csv.py) ; métriques calculées par ml/metrics.py (M5)."""
