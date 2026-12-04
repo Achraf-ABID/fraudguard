@@ -61,6 +61,8 @@ spec:
               value: xforwarded
             - name: KC_HEALTH_ENABLED
               value: "true"
+            - name: JAVA_OPTS_KC_HEAP
+              value: "-Xms{{ .Values.keycloak.heap }} -Xmx{{ .Values.keycloak.heap }}"
           ports:
             - name: http
               containerPort: 8080

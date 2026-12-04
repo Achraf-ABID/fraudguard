@@ -17,7 +17,7 @@ Le workflow tourne déjà sur chaque pull request : il construit et démarre les
 | Composant | Type | Exposé sur Internet ? |
 |---|---|---|
 | `app` (site Streamlit) | Deployment | oui : `https://<domaine>` |
-| `api` (FastAPI, 2 réplicas) | Deployment | oui : `https://api.<domaine>` |
+| `api` (FastAPI, 2 réplicas ; 1 sur le petit serveur) | Deployment | oui : `https://api.<domaine>` |
 | `keycloak` (base PostgreSQL `keycloak`) | Deployment | oui : `https://auth.<domaine>` |
 | consommateurs `score` (M2-04) et `alertes` (M4-04) | Deployment | non |
 | PostgreSQL, Redis, MongoDB, Kafka, Schema Registry, MLflow, Neo4j | StatefulSet + volume | **non** (NetworkPolicy : même namespace seulement) |
@@ -31,24 +31,46 @@ Sécurité :
 - HTTPS Let's Encrypt, avec redirection automatique de HTTP vers HTTPS ;
 - l'API lit l'IP réelle dans `X-Forwarded-For`, car elle est derrière Traefik (audit, M2-10).
 
-## Le serveur : il faut environ 16 Go de RAM
+## Le serveur : Oracle Cloud « Always Free » (choix de l'équipe)
 
-La pile complète (Kafka, Keycloak, Neo4j, MLflow, bases, API, site) demande environ **12 à 16 Go** de RAM.
-
-| Option | Coût | Remarque |
-|---|---|---|
-| **Oracle Cloud « Always Free »**, VM ARM Ampere A1 (4 cœurs, 24 Go) | **0 €** | carte bancaire demandée pour vérifier l'identité, rien n'est débité ; images construites aussi en arm64 |
-| Azure for Students | 100 $ de crédit, sans carte | une VM de 16 Go consomme le crédit en environ 1 mois |
-| k3d sur un PC (16 Go) | 0 € | démo locale seulement : pas d'adresse publique ni de HTTPS Let's Encrypt |
+Depuis le 15 juin 2026, l'offre gratuite d'Oracle donne **2 OCPU et 12 Go** de RAM en ARM (Ampere A1), et non plus
+4 OCPU et 24 Go comme l'indiquent encore beaucoup de tutoriels. Le profil `values-petit-serveur.yaml` est taillé pour
+ça : environ 1,1 cœur demandé et 7,6 Go au maximum, ce qui laisse le reste à k3s et au système. La limite est vérifiée
+par `tests/test_deploiement.py`. Les images sont construites aussi en arm64.
 
 **Domaine** : pas besoin d'en acheter un. `<IP>.sslip.io` pointe tout seul vers l'IP, par exemple
 `fraudguard.203-0-113-7.sslip.io`, `api.fraudguard.203-0-113-7.sslip.io`… Let's Encrypt l'accepte.
+
+### 0. Créer la machine (console Oracle, une fois)
+
+1. Créer le compte sur cloud.oracle.com/free. La carte bancaire sert seulement à vérifier l'identité. Choisir la
+   **région d'origine** avec soin (ex. France Central, Paris) : les VM ARM gratuites ne s'y créent que là.
+2. *Compute → Instances → Create instance* :
+   - Image : **Ubuntu 24.04** ;
+   - Shape : *Ampere* → `VM.Standard.A1.Flex`, **2 OCPU, 12 Go** (pas plus : au-delà, ce n'est plus gratuit) ;
+   - Réseau : laisser créer le VCN, avec **« Assign a public IPv4 address »** ;
+   - SSH : télécharger la clé privée proposée (à garder) ;
+   - Boot volume : 100 Go (gratuit jusqu'à 200 Go au total).
+3. Si Oracle répond **« Out of capacity »**, réessayer plus tard ou dans un autre « availability domain ». Le passage
+   en « Pay As You Go » donne plus facilement de la place, mais tout ce qui dépasse 2 OCPU / 12 Go serait alors
+   **facturé**.
+4. Ouvrir les ports : *Networking → Virtual cloud networks → (le VCN) → Security Lists → Default* → *Add Ingress
+   Rules* : TCP **80**, **443** et **6443** depuis `0.0.0.0/0`.
+
+   Le port 6443 sert à GitHub Actions. Plus prudent : n'autoriser que les plages d'IP de GitHub, ou passer par un
+   runner auto-hébergé sur la VM.
+5. Sur la VM (`ssh -i <clé> ubuntu@<IP>`), Ubuntu chez Oracle bloque aussi ces ports avec iptables :
+   ```bash
+   sudo iptables -I INPUT 6 -p tcp -m multiport --dports 80,443,6443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
 
 ## 1. Installer k3s sur la VM (une fois)
 
 ```bash
 # Ouvrir les ports 80 et 443 dans le pare-feu du cloud (et 6443 pour GitHub Actions, voir étape 3)
-curl -sfL https://get.k3s.io | sh -                      # Kubernetes + Traefik + volumes locaux
+# --tls-san : le certificat de l'API Kubernetes doit aussi valoir pour l'IP publique (accès depuis GitHub Actions)
+curl -sfL https://get.k3s.io | sh -s - --tls-san <IP-publique>   # Kubernetes + Traefik + volumes locaux
 sudo kubectl get nodes                                    # le nœud doit être Ready
 # cert-manager (certificats HTTPS)
 sudo kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.16.2/cert-manager.yaml
@@ -82,6 +104,7 @@ GitHub → *Settings* → *Secrets and variables* → *Actions* → **New reposi
 |---|---|
 | `FRAUDGUARD_DOMAINE` | ex. `fraudguard.203-0-113-7.sslip.io` |
 | `LETSENCRYPT_EMAIL` | une adresse de l'équipe |
+| `FRAUDGUARD_VALEURS` | `values-petit-serveur.yaml` (Oracle Always Free) |
 
 Ensuite : *Actions → deploiement → Run workflow* (ou une fusion sur `main`). Le job « déployer » attend que tout soit
 prêt (`--wait`), puis appelle `https://api.<domaine>/health`.

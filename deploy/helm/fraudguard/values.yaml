@@ -70,24 +70,31 @@ redis:
   ressources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
 mongo:
   image: mongo:7.0
+  cacheGo: 1                 # cache WiredTiger (Go) : sinon Mongo prend la moitié de la RAM du serveur
   taille: 5Gi
   ressources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
 kafka:
   image: confluentinc/cp-kafka:7.6.1
+  heap: 1g
   taille: 10Gi
   ressources: { requests: { cpu: 250m, memory: 1Gi }, limits: { memory: 2Gi } }
 schemaRegistry:
   image: confluentinc/cp-schema-registry:7.6.1
+  heap: 256m
   ressources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 768Mi } }
 mlflow:
   image: ghcr.io/mlflow/mlflow:v3.18.0
+  workers: 2
   taille: 5Gi
   ressources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 1Gi } }
 neo4j:
   actif: true
   image: neo4j:5.26-community
+  heap: 1G
+  pagecache: 512M
   taille: 5Gi
   ressources: { requests: { cpu: 250m, memory: 1Gi }, limits: { memory: 2Gi } }
 keycloak:
   image: quay.io/keycloak/keycloak:26.0
+  heap: 768m
   ressources: { requests: { cpu: 250m, memory: 768Mi }, limits: { memory: 1536Mi } }

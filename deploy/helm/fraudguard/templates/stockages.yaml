@@ -24,6 +24,7 @@
 # ------------------------------------------------------------ MongoDB : alertes et journal des décisions (M4, M2-08)
 {{ include "fg.stockage" (dict "racine" . "nom" "mongo" "config" $v.mongo "chemin" "/data/db"
   "ports" (list (dict "nom" "mongo" "port" 27017))
+  "args" (list "--wiredTigerCacheSizeGB" (toString $v.mongo.cacheGo))
   "env" (list
     (dict "name" "MONGO_INITDB_ROOT_USERNAME" "value" "fraudguard")
     (dict "name" "MONGO_INITDB_ROOT_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $secret "key" "MONGO_PASSWORD"))))
@@ -46,6 +47,7 @@
     (dict "name" "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR" "value" "1")
     (dict "name" "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR" "value" "1")
     (dict "name" "KAFKA_NUM_PARTITIONS" "value" "6")
+    (dict "name" "KAFKA_HEAP_OPTS" "value" (printf "-Xms%s -Xmx%s" $v.kafka.heap $v.kafka.heap))
     (dict "name" "KAFKA_LOG_DIRS" "value" "/var/lib/kafka/data/logs")
     (dict "name" "CLUSTER_ID" "value" "MkU3OEVBNTcwNTJENDM2Qk"))
   "sonde" (dict "tcpSocket" (dict "port" 29092) "periodSeconds" 10)) }}
@@ -56,13 +58,14 @@
   "env" (list
     (dict "name" "SCHEMA_REGISTRY_HOST_NAME" "value" "schema-registry")
     (dict "name" "SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS" "value" "kafka:29092")
-    (dict "name" "SCHEMA_REGISTRY_LISTENERS" "value" "http://0.0.0.0:8081"))
+    (dict "name" "SCHEMA_REGISTRY_LISTENERS" "value" "http://0.0.0.0:8081")
+    (dict "name" "SCHEMA_REGISTRY_HEAP_OPTS" "value" (printf "-Xms%s -Xmx%s" $v.schemaRegistry.heap $v.schemaRegistry.heap)))
   "sonde" (dict "httpGet" (dict "path" "/subjects" "port" 8081) "periodSeconds" 10)) }}
 ---
 # ------------------------------------------------------------ MLflow : registre des modèles (M5), lu par /score
 {{ include "fg.stockage" (dict "racine" . "nom" "mlflow" "config" $v.mlflow "chemin" "/mlflow"
   "ports" (list (dict "nom" "http" "port" 5000))
-  "args" (list "mlflow" "server" "--host" "0.0.0.0" "--port" "5000" "--workers" "2"
+  "args" (list "mlflow" "server" "--host" "0.0.0.0" "--port" "5000" "--workers" (toString $v.mlflow.workers)
     "--backend-store-uri" "sqlite:////mlflow/mlflow.db" "--artifacts-destination" "/mlflow/artifacts" "--serve-artifacts"
     "--allowed-hosts" "localhost:*,127.0.0.1:*,mlflow:5000,mlflow")
   "sonde" (dict "httpGet" (dict "path" "/health" "port" 5000) "periodSeconds" 10)) }}
@@ -74,6 +77,8 @@
   "env" (list
     (dict "name" "NEO4J_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $secret "key" "NEO4J_PASSWORD")))
     (dict "name" "NEO4J_AUTH" "value" "neo4j/$(NEO4J_PASSWORD)")
-    (dict "name" "NEO4J_server_memory_heap_max__size" "value" "1G"))
+    (dict "name" "NEO4J_server_memory_heap_initial__size" "value" $v.neo4j.heap)
+    (dict "name" "NEO4J_server_memory_heap_max__size" "value" $v.neo4j.heap)
+    (dict "name" "NEO4J_server_memory_pagecache_size" "value" $v.neo4j.pagecache))
   "sonde" (dict "tcpSocket" (dict "port" 7687) "periodSeconds" 10)) }}
 {{- end }}

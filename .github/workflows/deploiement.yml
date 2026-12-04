@@ -35,6 +35,8 @@ jobs:
           helm template fraudguard "$CHART" -n fraudguard --set tls.email=equipe@example.org > manifestes.yaml
           ./kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 manifestes.yaml
           helm template fraudguard "$CHART" --set tls.actif=false | ./kubeconform -strict -summary -ignore-missing-schemas
+          helm template fraudguard "$CHART" -f "$CHART/values-petit-serveur.yaml" --set tls.email=equipe@example.org \
+            | ./kubeconform -strict -summary -ignore-missing-schemas
 
   images:
     name: image ${{ matrix.image }}
@@ -105,6 +107,7 @@ jobs:
     env:
       KUBECONFIG_CONTENU: ${{ secrets.KUBECONFIG }}
       DOMAINE: ${{ vars.FRAUDGUARD_DOMAINE }}
+      VALEURS: ${{ vars.FRAUDGUARD_VALEURS }}    # ex. values-petit-serveur.yaml (Oracle Always Free)
     steps:
       - name: Cluster configuré ?
         id: pret
@@ -155,12 +158,14 @@ jobs:
         if: steps.pret.outputs.ok == 'true'
         run: |
           proprietaire="${GITHUB_REPOSITORY_OWNER,,}"
-          helm upgrade --install fraudguard "$CHART" -n fraudguard \
+          profil=()
+          [ -n "$VALEURS" ] && profil=(-f "$CHART/$VALEURS")
+          helm upgrade --install fraudguard "$CHART" -n fraudguard "${profil[@]}" \
             --set domaine="$DOMAINE" \
             --set tls.email="${{ vars.LETSENCRYPT_EMAIL }}" \
             --set images.python.depot="ghcr.io/$proprietaire/fraudguard-python" --set images.python.tag="${{ github.sha }}" \
             --set images.app.depot="ghcr.io/$proprietaire/fraudguard-app" --set images.app.tag="${{ github.sha }}" \
-            --wait --timeout 15m
+            --wait --timeout 20m
       - name: Vérification en ligne
         if: steps.pret.outputs.ok == 'true'
         run: |

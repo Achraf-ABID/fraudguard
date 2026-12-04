@@ -1,0 +1,46 @@
+# =====================================================================
+#  Profil « petit serveur » : Oracle Cloud Always Free, VM ARM Ampere A1
+#  2 OCPU et 12 Go (limite gratuite depuis le 15/06/2026 ; avant : 4 OCPU / 24 Go).
+#  Activé par la variable GitHub FRAUDGUARD_VALEURS=values-petit-serveur.yaml.
+#  Budget (vérifié par tests/test_deploiement.py) : CPU demandé ≤ 1,7 cœur (k3s et le
+#  système gardent le reste), mémoire maximale ≤ 9 Go sur 12.
+# =====================================================================
+
+api:
+  replicas: 1
+  ressources: { requests: { cpu: 150m, memory: 384Mi }, limits: { memory: 768Mi } }
+
+consommateurs:
+  score:
+    ressources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 768Mi } }
+  alertes:
+    ressources: { requests: { cpu: 25m, memory: 96Mi }, limits: { memory: 192Mi } }
+  cartesRedis:
+    ressources: { requests: { cpu: 25m, memory: 96Mi }, limits: { memory: 192Mi } }
+
+app:
+  ressources: { requests: { cpu: 50m, memory: 192Mi }, limits: { memory: 512Mi } }
+
+postgres:
+  ressources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 512Mi } }
+redis:
+  ressources: { requests: { cpu: 25m, memory: 64Mi }, limits: { memory: 256Mi } }
+mongo:
+  cacheGo: 0.25
+  ressources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 640Mi } }
+kafka:
+  heap: 512m
+  ressources: { requests: { cpu: 200m, memory: 640Mi }, limits: { memory: 1Gi } }
+schemaRegistry:
+  heap: 192m
+  ressources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 448Mi } }
+mlflow:
+  workers: 1
+  ressources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 640Mi } }
+neo4j:
+  heap: 512M
+  pagecache: 256M
+  ressources: { requests: { cpu: 100m, memory: 640Mi }, limits: { memory: 1Gi } }
+keycloak:
+  heap: 512m
+  ressources: { requests: { cpu: 200m, memory: 640Mi }, limits: { memory: 1Gi } }
