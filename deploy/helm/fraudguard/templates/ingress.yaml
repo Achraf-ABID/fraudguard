@@ -1,0 +1,96 @@
+# Adresses publiques en HTTPS :  <domaine> -> site · api.<domaine> -> API · auth.<domaine> -> Keycloak
+# MLflow, Kafka et les bases ne sont PAS exposés.
+{{- $d := .Values.domaine }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fraudguard
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+  {{- if .Values.tls.actif }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.tls.clusterIssuer }}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.tls.actif }}
+  tls:
+    - hosts: [{{ $d | quote }}, {{ printf "api.%s" $d | quote }}, {{ printf "auth.%s" $d | quote }}]
+      secretName: fraudguard-tls
+  {{- end }}
+  rules:
+    - host: {{ $d | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: app, port: { number: 8501 } } }
+    - host: {{ printf "api.%s" $d | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: api, port: { number: 8000 } } }
+    - host: {{ printf "auth.%s" $d | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: keycloak, port: { number: 8080 } } }
+{{- if .Values.tls.actif }}
+---
+# HTTP -> HTTPS
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: vers-https
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fraudguard-http
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-vers-https@kubernetescrd
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    {{- range list $d (printf "api.%s" $d) (printf "auth.%s" $d) }}
+    - host: {{ . | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: app, port: { number: 8501 } } }
+    {{- end }}
+{{- end }}
+{{- if and .Values.tls.actif .Values.tls.creerClusterIssuer }}
+---
+# Let's Encrypt (cert-manager doit être installé : deploy/k8s/README.md)
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.tls.clusterIssuer }}
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+spec:
+  acme:
+    server: {{ .Values.tls.serveurAcme }}
+    email: {{ required "tls.email est obligatoire pour Let's Encrypt" .Values.tls.email | quote }}
+    privateKeySecretRef:
+      name: {{ .Values.tls.clusterIssuer }}-cle
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: {{ .Values.ingress.className }}
+{{- end }}

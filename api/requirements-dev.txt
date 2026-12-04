@@ -1,0 +1,5 @@
+# Tests de l'API (CI et postes de dev) ; l'image de production n'installe que requirements.txt
+-r requirements.txt
+httpx>=0.27
+mongomock>=4.1
+fakeredis>=2.23

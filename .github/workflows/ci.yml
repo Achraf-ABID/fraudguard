@@ -33,7 +33,7 @@ jobs:
       - name: Installer les outils
         run: |
           pip install ruff==0.16.9 pytest
-          pip install -r api/requirements.txt
+          pip install -r api/requirements-dev.txt
           pip install -r ml/requirements.txt
 
       - name: Lint

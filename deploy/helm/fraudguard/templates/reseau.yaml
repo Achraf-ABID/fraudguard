@@ -1,0 +1,15 @@
+# Les stockages n'acceptent que des connexions venant de ce namespace (jamais d'Internet ni d'un autre projet)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: stockages-internes
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      fraudguard/stockage: "true"
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {}

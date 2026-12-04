@@ -8,9 +8,6 @@ numpy>=1.26  # métriques de POST /upload (ml/metrics.py)
 pandas>=2.1  # features en ligne (ml/features.py, M5-02)
 redis>=5.0  # état des cartes (docs/redis_keys.md)
 lightgbm>=4.3  # modèle de M5 (M2-07)
+scikit-learn>=1.3  # détecteur d'anomalie publié avec le modèle v1 (M5-04), lu par joblib au chargement
 mlflow-skinny>=3.0  # chargement du modèle depuis le registre MLflow (client seul, sans serveur)
 neo4j>=5.20,<6  # GET /graph/{id} (graphe de M3-09)
-# tests
-httpx>=0.27
-mongomock>=4.1
-fakeredis>=2.23

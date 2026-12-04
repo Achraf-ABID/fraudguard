@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fraudguard
+description: FraudGuard en ligne (M2-13) - API, consommateurs, site et stockages sur un cluster Kubernetes (k3s)
+type: application
+version: 0.1.0
+appVersion: "0.3.0"

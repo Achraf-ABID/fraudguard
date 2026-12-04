@@ -1,0 +1,172 @@
+# M2-13 · Images Docker, vérification du chart Helm et déploiement sur Kubernetes.
+#  - Pull request : construit les deux images (sans les publier), les démarre, vérifie le chart.
+#  - Push sur main : publie les images sur ghcr.io, puis déploie si le cluster est configuré
+#    (secret KUBECONFIG + variable FRAUDGUARD_DOMAINE ; guide : deploy/k8s/README.md).
+name: deploiement
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploiement-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CHART: deploy/helm/fraudguard
+
+jobs:
+  chart:
+    name: chart Helm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: helm lint
+        run: helm lint "$CHART" --strict --set tls.email=equipe@example.org
+      - name: Manifestes valides (kubeconform)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          helm template fraudguard "$CHART" -n fraudguard --set tls.email=equipe@example.org > manifestes.yaml
+          ./kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 manifestes.yaml
+          helm template fraudguard "$CHART" --set tls.actif=false | ./kubeconform -strict -summary -ignore-missing-schemas
+
+  images:
+    name: image ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: [python, app]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nom de l'image (minuscules, exigé par ghcr.io)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/fraudguard-${{ matrix.image }}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Construire (et charger localement pour le test)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/${{ matrix.image }}.Dockerfile
+          load: true
+          tags: ${{ env.IMAGE }}:test
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      - name: L'image démarre
+        run: |
+          if [ "${{ matrix.image }}" = "python" ]; then
+            docker run --rm "$IMAGE:test" python -c "from api.main import app; import alerts.consumer, ingestion.cartes_redis, api.consumer, sklearn, lightgbm; print(len(app.openapi()['paths']), 'routes')"
+            docker run -d --name api -p 8000:8000 "$IMAGE:test"
+            for i in $(seq 1 30); do curl -fsS localhost:8000/health && break; sleep 2; done
+            curl -fsS localhost:8000/health | grep -q '"statut"'
+            docker rm -f api
+          else
+            docker run --rm "$IMAGE:test" python -c "import streamlit, app.client, ml.scenarios, ingestion.validation; print('ok')"
+          fi
+          test "$(docker run --rm "$IMAGE:test" id -u)" = "10001"
+      - uses: docker/setup-qemu-action@v3
+        if: github.event_name != 'pull_request'
+      - name: Se connecter à ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publier (amd64 + arm64, ex. VM ARM gratuite d'Oracle Cloud)
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/${{ matrix.image }}.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  deployer:
+    name: déployer
+    if: github.event_name != 'pull_request'
+    needs: [chart, images]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      KUBECONFIG_CONTENU: ${{ secrets.KUBECONFIG }}
+      DOMAINE: ${{ vars.FRAUDGUARD_DOMAINE }}
+    steps:
+      - name: Cluster configuré ?
+        id: pret
+        run: |
+          if [ -z "$KUBECONFIG_CONTENU" ] || [ -z "$DOMAINE" ]; then
+            echo "Pas de secret KUBECONFIG ou de variable FRAUDGUARD_DOMAINE : déploiement ignoré (deploy/k8s/README.md)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.pret.outputs.ok == 'true'
+      - uses: azure/setup-helm@v4
+        if: steps.pret.outputs.ok == 'true'
+      - name: Accès au cluster
+        if: steps.pret.outputs.ok == 'true'
+        run: |
+          mkdir -p ~/.kube && printf '%s' "$KUBECONFIG_CONTENU" > ~/.kube/config && chmod 600 ~/.kube/config
+          kubectl create namespace fraudguard --dry-run=client -o yaml | kubectl apply -f -
+      - name: Secrets (depuis les secrets GitHub, jamais dans le dépôt)
+        if: steps.pret.outputs.ok == 'true'
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          PGCRYPTO_KEY: ${{ secrets.PGCRYPTO_KEY }}
+          CARD_SALT: ${{ secrets.CARD_SALT }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          MONGO_PASSWORD: ${{ secrets.MONGO_PASSWORD }}
+          NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
+          KEYCLOAK_ADMIN_PASSWORD: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
+        run: |
+          args=()
+          for cle in POSTGRES_PASSWORD PGCRYPTO_KEY CARD_SALT REDIS_PASSWORD MONGO_PASSWORD NEO4J_PASSWORD KEYCLOAK_ADMIN_PASSWORD; do
+            [ -n "${!cle}" ] || { echo "::error::secret GitHub $cle manquant"; exit 1; }
+            args+=(--from-literal="$cle=${!cle}")
+          done
+          kubectl -n fraudguard create secret generic fraudguard-secrets "${args[@]}" --dry-run=client -o yaml | kubectl apply -f -
+      - name: Realm Keycloak et schéma de la base (fichiers du dépôt)
+        if: steps.pret.outputs.ok == 'true'
+        run: |
+          sed "s#http://localhost:8501#https://$DOMAINE#g" deploy/keycloak/realm-fraudguard.json > realm-fraudguard.json
+          kubectl -n fraudguard create configmap fraudguard-realm --from-file=realm-fraudguard.json \
+            --dry-run=client -o yaml | kubectl apply -f -
+          echo "CREATE DATABASE keycloak;" > 00-keycloak.sql
+          cp oltp/schema.sql 01-schema.sql
+          kubectl -n fraudguard create configmap fraudguard-init-postgres --from-file=00-keycloak.sql \
+            --from-file=01-schema.sql --dry-run=client -o yaml | kubectl apply -f -
+      - name: helm upgrade
+        if: steps.pret.outputs.ok == 'true'
+        run: |
+          proprietaire="${GITHUB_REPOSITORY_OWNER,,}"
+          helm upgrade --install fraudguard "$CHART" -n fraudguard \
+            --set domaine="$DOMAINE" \
+            --set tls.email="${{ vars.LETSENCRYPT_EMAIL }}" \
+            --set images.python.depot="ghcr.io/$proprietaire/fraudguard-python" --set images.python.tag="${{ github.sha }}" \
+            --set images.app.depot="ghcr.io/$proprietaire/fraudguard-app" --set images.app.tag="${{ github.sha }}" \
+            --wait --timeout 15m
+      - name: Vérification en ligne
+        if: steps.pret.outputs.ok == 'true'
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS "https://api.$DOMAINE/health" && exit 0
+            sleep 10
+          done
+          kubectl -n fraudguard get pods
+          exit 1
