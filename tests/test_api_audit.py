@@ -91,6 +91,8 @@ APPELS = {
     ("GET", "/graph/{noeud_id}"): {},
     ("GET", "/audit"): {},
     ("PUT", "/config/thresholds"): {"json": {"seuil_3ds": 0.4, "seuil_refus": 0.9}},
+    ("POST", "/rgpd/{client_id}/export"): {},
+    ("POST", "/rgpd/{client_id}/erase"): {"json": {"motif": "Demande écrite"}},
 }
 # Routes sans donnée client : volontairement non tracées (docs/api.md § 1.6)
 NON_TRACEES = {("POST", "/score"), ("GET", "/stats/today"), ("GET", "/health"), ("GET", "/alerts"),
@@ -111,7 +113,7 @@ def test_toute_route_de_donnees_client_est_tracee(methode, chemin):
     url = chemin.format(client_id=102, card_id="carte-a", alert_id="a-1", noeud_id="102")
     r = client.request(methode, url, headers={"Authorization": f"Bearer {jeton('superviseur')}"},
                        **APPELS[(methode, chemin)])
-    assert r.status_code == 200, (chemin, r.text)
+    assert r.status_code in (200, 202), (chemin, r.text)
     assert len(lignes()) == 1, f"{methode} {chemin} ne crée pas exactement une ligne d'audit"
 
 

@@ -90,6 +90,18 @@ class GrapheNeo4j:
             lignes += self._lire(REQUETES[(type_, p)], cle=cle(tenant_id, identifiant), tenant=tenant_id, limit=limit)
         return lignes
 
+    def effacer_client(self, tenant_id: str, client_id: int) -> bool:
+        """RGPD : retire tout de suite le nœud Client (ses cartes deviennent anonymes) sans attendre l'export."""
+        from neo4j.exceptions import Neo4jError, ServiceUnavailable
+
+        try:
+            with self.driver.session(database=self.base, default_access_mode="WRITE") as session:
+                resume = session.run("MATCH (c:Client {cle: $cle, tenant_id: $tenant}) DETACH DELETE c",
+                                     cle=cle(tenant_id, client_id), tenant=tenant_id).consume()
+                return resume.counters.nodes_deleted > 0
+        except (ServiceUnavailable, Neo4jError, OSError) as exc:
+            raise GrapheIndisponible(type(exc).__name__) from exc
+
     def ping(self) -> bool:
         try:
             self._lire("RETURN 1 AS ok")
@@ -154,6 +166,12 @@ class GrapheMemoire:
             resultat = directs + tri([ligne(c, m, nb) for (c, m), nb in liens.items()
                                       if c in clients and m != identifiant], "marchand_id")
         return resultat
+
+    def effacer_client(self, tenant_id, client_id) -> bool:
+        cartes = [k for k, c in self.cartes.items() if k[0] == tenant_id and c == client_id]
+        for k in cartes:
+            self.cartes[k] = None  # la carte reste, sans propriétaire : anonyme
+        return bool(cartes)
 
     @staticmethod
     def _tous(liens, client):

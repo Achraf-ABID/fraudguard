@@ -62,6 +62,11 @@ class DepotClients(Protocol):
     def cartes_par_clients(self, tenant_id: str, client_ids: list[int]) -> dict[int, list[str]]: ...
     def bloquer(self, tenant_id: str, card_id: str) -> tuple[str, dict] | None:
         """(FAIT, carte) ; (DEJA_FAIT, carte) si déjà bloquée ; None si inconnue dans cette banque."""
+    def demande_rgpd(self, tenant_id: str, client_id: int, type_: str) -> int:
+        """Enregistre une demande traitée (type 'acces') dans rgpd_demandes ; renvoie son numéro."""
+    def effacer_client(self, tenant_id: str, client_id: int) -> tuple[int, list[str]] | None:
+        """En une transaction : demande 'effacement', suppression du client et de ses cartes.
+        Renvoie (demande_id, card_ids dissociés) ou None si le client n'existe pas dans cette banque."""
 
 
 class JournalAudit(Protocol):
@@ -85,6 +90,10 @@ class DepotAlertes(Protocol):
     def par_transactions(self, tenant_id: str, transaction_ids: list[str]) -> dict[str, str]: ...
     def statuts_par_transactions(self, tenant_id: str, transaction_ids: list[str]) -> dict[str, str]: ...
     def ouvertes_par_cartes(self, tenant_id: str, card_ids: list[str]) -> dict[str, int]: ...
+    def alertes_par_cartes(self, tenant_id: str, card_ids: list[str]) -> list[dict]:
+        """Toutes les alertes de ces cartes, tous statuts (export RGPD)."""
+    def effacer_commentaires(self, tenant_id: str, card_ids: list[str]) -> int:
+        """Efface le texte libre des analystes (il peut nommer le client) ; renvoie le nombre d'alertes touchées."""
     def lister(self, tenant_id: str, statut: str = "ouverte", card_id: str | None = None,
                depuis: str | None = None) -> list[dict]:
         """Score décroissant puis date de création ; statut « toutes » = sans filtre."""
@@ -116,6 +125,7 @@ class ClientsMemoire:
     def __init__(self) -> None:
         self._clients: dict[int, dict] = {}
         self._cartes: dict[str, dict] = {}
+        self.demandes: list[dict] = []
 
     def ajouter_client(self, **client) -> dict:
         self._clients[client["client_id"]] = client
@@ -165,6 +175,20 @@ class ClientsMemoire:
             return DEJA_FAIT, k
         k.update(statut="bloquee", modifie_le=maintenant_iso())
         return FAIT, k
+
+    def demande_rgpd(self, tenant_id: str, client_id: int, type_: str) -> int:
+        self.demandes.append({"tenant_id": tenant_id, "client_id": client_id, "type": type_, "statut": "traitee",
+                              "traitee_le": maintenant_iso()})
+        return len(self.demandes)
+
+    def effacer_client(self, tenant_id: str, client_id: int) -> tuple[int, list[str]] | None:
+        if self.client(tenant_id, client_id) is None:
+            return None
+        cartes = [k["card_id"] for k in self.cartes(tenant_id, client_id)]
+        for card_id in cartes:
+            del self._cartes[card_id]
+        del self._clients[client_id]
+        return self.demande_rgpd(tenant_id, client_id, "effacement"), cartes
 
 
 class AuditMemoire:
@@ -239,6 +263,19 @@ class AlertesMemoire:
                   and (statut == "toutes" or a["statut"] == statut) and (card_id is None or a["card_id"] == card_id)
                   and (depuis is None or str(a.get("cree_le", ""))[:10] >= depuis)]
         return sorted(lignes, key=lambda a: (-a["score"], a.get("cree_le", "")))
+
+    def alertes_par_cartes(self, tenant_id, card_ids) -> list[dict]:
+        ids = set(card_ids)
+        return sorted((dict(a) for a in self.alertes if a["tenant_id"] == tenant_id and a["card_id"] in ids),
+                      key=lambda a: str(a.get("cree_le", "")))
+
+    def effacer_commentaires(self, tenant_id, card_ids) -> int:
+        n, ids = 0, set(card_ids)
+        for a in self.alertes:
+            if a["tenant_id"] == tenant_id and a["card_id"] in ids and a.get("commentaire"):
+                a["commentaire"] = None
+                n += 1
+        return n
 
     def alerte(self, tenant_id, alert_id) -> dict | None:
         return next((dict(a) for a in self.alertes if a["tenant_id"] == tenant_id and a["alert_id"] == alert_id), None)
