@@ -117,9 +117,18 @@ def test_publication_complete(r):
     assert problemes == []
     assert resultat["modele"]["version"] == "7"
     assert resultat["modele"]["seuils_recommandes"] == {"seuil_3ds": 0.12, "seuil_refus": 0.9}
+    assert resultat["seuils"] == {"seuil_3ds": 0.12, "seuil_refus": 0.9}  # l'API applique les seuils du modèle (#47)
     assert resultat["profils"] == [{"banque": "banque-demo", "taux_commercants": 1, "taux_categories": 1,
                                     "fiches_cartes": 1}]
     assert set(resultat["seuils"]) == {"seuil_3ds", "seuil_refus"}
+
+
+def test_publication_variables_d_environnement(r, monkeypatch):
+    from dags.publication import verifier
+
+    monkeypatch.setenv("SEUIL_3DS", "0.3")
+    resultat, _ = verifier(ClientMLflow(), r, ["banque-demo"])
+    assert resultat["seuils"] == {"seuil_3ds": 0.3, "seuil_refus": 0.9}  # la variable prime, comme dans l'API
 
 
 def test_publication_incomplete(r):
@@ -127,6 +136,7 @@ def test_publication_incomplete(r):
 
     resultat, problemes = verifier(ClientMLflow(champion=False), r, ["banque-demo"])
     assert resultat["modele"] is None
+    assert resultat["seuils"] == {"seuil_3ds": 0.5, "seuil_refus": 0.85}  # sans modèle : seuils du code
     assert len(problemes) == 2  # pas de modèle, pas de taux
 
 
