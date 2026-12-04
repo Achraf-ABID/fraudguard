@@ -74,3 +74,38 @@ def test_valeurs_du_chart():
     for image in ("python", "app"):
         assert valeurs["images"][image]["depot"] == valeurs["images"][image]["depot"].lower()  # exigé par ghcr.io
     assert "password" not in (CHART / "values.yaml").read_text(encoding="utf-8").lower().replace("_password", "")
+
+
+def _cpu(v: str) -> float:
+    return float(v[:-1]) / 1000 if str(v).endswith("m") else float(v)
+
+
+def _memoire(v: str) -> float:
+    unites = {"Ki": 1 / 1024 ** 2, "Mi": 1 / 1024, "Gi": 1}
+    return float(v[:-2]) * unites[v[-2:]]
+
+
+def _fusion(base: dict, sup: dict) -> dict:
+    return {k: _fusion(base.get(k, {}), v) if isinstance(v, dict) else v for k, v in {**base, **sup}.items()} | {
+        k: v for k, v in base.items() if k not in sup}
+
+
+def test_profil_petit_serveur_tient_dans_oracle_always_free():
+    """2 OCPU / 12 Go : la somme des CPU demandés doit laisser de la place à k3s, sinon des pods restent Pending."""
+    base = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+    petit = _fusion(base, yaml.safe_load((CHART / "values-petit-serveur.yaml").read_text(encoding="utf-8")))
+    pods = [(petit["api"]["ressources"], petit["api"]["replicas"]), (petit["app"]["ressources"], petit["app"]["replicas"])]
+    pods += [(c["ressources"], 1) for c in petit["consommateurs"].values() if c["actif"]]
+    pods += [(petit[n]["ressources"], 1) for n in ("postgres", "redis", "mongo", "kafka", "schemaRegistry", "mlflow",
+                                                   "keycloak")]
+    if petit["neo4j"]["actif"]:
+        pods.append((petit["neo4j"]["ressources"], 1))
+    cpu = sum(_cpu(r["requests"]["cpu"]) * n for r, n in pods)
+    memoire_max = sum(_memoire(r["limits"]["memory"]) * n for r, n in pods)
+    assert cpu <= 1.7, f"{cpu:.2f} cœur demandé"
+    assert memoire_max <= 9, f"{memoire_max:.1f} Go au maximum"
+    # les tas Java restent sous les limites de leur conteneur
+    for nom, tas in (("kafka", "heap"), ("schemaRegistry", "heap"), ("keycloak", "heap")):
+        valeur = petit[nom][tas].lower()
+        tas_go = float(valeur[:-1]) / (1024 if valeur.endswith("m") else 1)
+        assert tas_go < _memoire(petit[nom]["ressources"]["limits"]["memory"]), nom
