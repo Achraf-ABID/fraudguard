@@ -184,6 +184,9 @@ Règles :
 - Modèle servi (M2-07, `api/modele_service.py`) : le LightGBM de M5, alias `champion` du registre MLflow
   (`MLFLOW_TRACKING_URI`). Avec le modèle, `impact` est une contribution SHAP en log-odds : positive, elle pousse vers
   la fraude ; négative, vers un paiement normal. Avec les règles provisoires, c'est un poids entre 0 et 1.
+- Seuils par défaut (quand la banque n'en a pas réglé avec `PUT /config/thresholds`) : `SEUIL_3DS` / `SEUIL_REFUS`
+  s'ils sont définis, sinon le **réglage choisi par le coût (M5-05)**, publié en étiquettes de la version du modèle
+  dans MLflow (ex. 0,004 / 0,13), sinon 0,50 / 0,85. Les règles en secours gardent toujours 0,50 / 0,85.
 - Si le modèle ne se charge pas au démarrage, l'API décide avec les **règles en secours** (`model_version`
   `regles-v0`) et `/health` passe en `degrade`.
 - Objectif : **p95 < 200 ms**.

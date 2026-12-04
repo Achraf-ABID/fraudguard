@@ -200,3 +200,69 @@ def test_mlflow_injoignable_demarre_vite_en_secours(monkeypatch):
     modele, etat = charger_modele()
     assert isinstance(modele, ModeleRegles) and etat["secours"] is True
     assert time.perf_counter() - debut < 30
+
+
+# --- 4. Seuils recommandés par M5-05 (publiés avec le modèle) ---------------------------------------
+
+class AvecSeuils:
+    version = "v"
+
+    def __init__(self, seuils):
+        self.seuils_recommandes = seuils
+
+
+@pytest.mark.parametrize("modele,attendu", [
+    (None, {"seuil_3ds": 0.5, "seuil_refus": 0.85}),
+    (ModeleRegles(), {"seuil_3ds": 0.5, "seuil_refus": 0.85}),
+    (AvecSeuils(None), {"seuil_3ds": 0.5, "seuil_refus": 0.85}),
+    (AvecSeuils({"seuil_3ds": 0.004, "seuil_refus": 0.13}), {"seuil_3ds": 0.004, "seuil_refus": 0.13}),
+    (AvecSeuils({"seuil_3ds": 0.9, "seuil_refus": 0.1}), {"seuil_3ds": 0.5, "seuil_refus": 0.85}),  # incohérents
+    (AvecSeuils({"seuil_3ds": 0.004}), {"seuil_3ds": 0.5, "seuil_refus": 0.85}),  # incomplets
+])
+def test_seuils_par_defaut_selon_le_modele(monkeypatch, modele, attendu):
+    from api.decision import seuils_par_defaut
+
+    monkeypatch.delenv("SEUIL_3DS", raising=False)
+    monkeypatch.delenv("SEUIL_REFUS", raising=False)
+    assert seuils_par_defaut(modele) == attendu
+
+
+def test_variables_d_environnement_priment(monkeypatch):
+    from api.decision import seuils_par_defaut
+
+    monkeypatch.setenv("SEUIL_REFUS", "0.5")
+    assert seuils_par_defaut(AvecSeuils({"seuil_3ds": 0.004, "seuil_refus": 0.13})) == {
+        "seuil_3ds": 0.004, "seuil_refus": 0.5}
+
+
+def test_champion_avec_seuils_mlflow_appliques_par_score(monkeypatch, booster, tmp_path):
+    """Chaîne complète : M5-05 écrit les seuils en étiquettes de la version, /score les applique."""
+    pytest.importorskip("mlflow")
+    from mlflow import MlflowClient
+
+    from ml.train import enregistrer
+
+    monkeypatch.delenv("SEUIL_3DS", raising=False)
+    monkeypatch.delenv("SEUIL_REFUS", raising=False)
+    uri = f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}"
+    m = {"rappel": 0.5, "cout_total": 1.0}
+    faux = {"pr_auc": 0.6, "rappel_a_1pct_alertes": 0.5, "comparaison_baseline": {"modele": m, "baseline": m}}
+    enregistrer(booster, {"nb_arbres": 40, "validation": faux, "rejeu": faux},
+                pd.DataFrame({"part_pct": [100.0]}, index=["montant"]), pd.DataFrame(), uri)
+    client_mlflow = MlflowClient(uri)
+    for cle, valeur in (("seuil_3ds", "0.004"), ("seuil_refus", "0.13"), ("utiliser_anomalie", "false")):
+        client_mlflow.set_model_version_tag("fraudguard", "1", cle, valeur)
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", uri)
+    with TestClient(app) as c:
+        corps = c.post("/score", json=tx().model_dump(), headers={"Authorization": f"Bearer {jeton()}"}).json()
+    assert corps["model_version"] == "lightgbm-fraudguard@1"
+    assert corps["seuils"] == {"seuil_3ds": 0.004, "seuil_refus": 0.13}
+    app.state.seuils = {"seuil_3ds": 0.5, "seuil_refus": 0.85}
+
+
+def test_secours_regles_garde_les_seuils_du_code(monkeypatch, tmp_path):
+    monkeypatch.delenv("SEUIL_3DS", raising=False)
+    monkeypatch.delenv("SEUIL_REFUS", raising=False)
+    monkeypatch.setenv("MODELE_FICHIER", str(tmp_path / "absent.txt"))
+    with TestClient(app):
+        assert app.state.seuils == {"seuil_3ds": 0.5, "seuil_refus": 0.85}
