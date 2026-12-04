@@ -12,13 +12,21 @@ design.entete("document-signed", "Journal d'audit", "Chaque recherche, consultat
               "traitement, import, demande RGPD ou réglage. En ajout seul : rien ne s'efface.", "lavande")
 
 with st.container(key="carte_filtres_audit"):
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4 = st.columns([1, 1.2, 0.8, 1.4])
     utilisateur = c1.text_input("Utilisateur", icon=":material/person:")
     action = c2.selectbox("Action", ["", *ui.ACTIONS_AUDIT], format_func=lambda x: ui.action_audit(x) if x else "Toutes")
     client_id = c3.text_input("Numéro client", icon=":material/tag:")
+    periode = c4.date_input("Période", value=(), format="DD/MM/YYYY", help="Une date, ou deux pour un intervalle.")
+
+depuis = periode[0].isoformat() if len(periode) >= 1 else None
+jusqua = periode[-1].isoformat() if len(periode) >= 1 else None
+if client_id.strip() and not client_id.strip().isdigit():
+    st.warning("Le numéro client ne contient que des chiffres.", icon=":material/info:")
+    st.stop()
 
 try:
-    lignes = api.audit(utilisateur=utilisateur.strip(), action=action, client_id=client_id.strip())["items"]
+    lignes = api.audit(utilisateur=utilisateur.strip(), action=action, client_id=client_id.strip(),
+                       depuis=depuis, jusqua=jusqua)["items"]
 except ApiError as e:
     session.afficher_erreur(e)
     st.stop()
