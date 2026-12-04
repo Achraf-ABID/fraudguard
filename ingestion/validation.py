@@ -74,8 +74,9 @@ def _erreurs_ligne(n: int, ligne: dict, etiquette: bool) -> list[str]:
     except ValueError:
         e.append(f"Ligne {n} : date « {ligne['trans_date_trans_time']} » invalide (attendu AAAA-MM-JJ HH:MM:SS).")
     cc = (ligne["cc_num"] or "").strip()
-    if not (cc.isdigit() and 12 <= len(cc) <= 19):
-        e.append(f"Ligne {n} : numéro de carte invalide (12 à 19 chiffres attendus).")
+    # Sparkov contient des cartes Maestro à 11 chiffres (ex. 60416207185) : 11 à 19 chiffres (M5-07)
+    if not (cc.isdigit() and 11 <= len(cc) <= 19):
+        e.append(f"Ligne {n} : numéro de carte invalide (11 à 19 chiffres attendus).")
     if not _nombre(ligne["amt"], 0):
         e.append(f"Ligne {n} : montant « {ligne['amt']} » invalide (nombre positif attendu).")
     for col, mini, maxi in (("lat", -90, 90), ("merch_lat", -90, 90), ("long", -180, 180), ("merch_long", -180, 180)):

@@ -56,3 +56,56 @@ def test_rappel_a_taux_alertes():
 def test_longueurs_differentes():
     with pytest.raises(ValueError):
         metrics.matrice_confusion([1, 0], [1])
+
+
+# --- M5-07 : métriques à partir des décisions accepter / 3ds / refuser (page Importer) ---------------
+
+DECISIONS = ["refuser", "accepter", "3ds", "accepter", "accepter", "3ds"]  # mêmes alertes que ALERTE
+
+
+def test_metriques_decisions_garde_le_format_de_metriques():
+    m = metrics.metriques_decisions(Y, DECISIONS, MONTANTS)
+    ancien = metrics.metriques(Y, ALERTE, MONTANTS)
+    assert {k: m[k] for k in ancien} == ancien
+
+
+def test_metriques_decisions_detail_par_decision():
+    m = metrics.metriques_decisions(Y, DECISIONS, MONTANTS)
+    assert m["par_decision"] == {
+        "accepter": {"fraudes": 1, "legitimes": 2, "montant_fraude": 50.0},
+        "3ds": {"fraudes": 1, "legitimes": 1, "montant_fraude": 200.0},
+        "refuser": {"fraudes": 1, "legitimes": 0, "montant_fraude": 100.0},
+    }
+    assert m["montant_fraude"] == 350.0
+    total = sum(v["fraudes"] + v["legitimes"] for v in m["par_decision"].values())
+    assert total == len(Y)
+
+
+def test_cout_trois_zones_a_la_main():
+    # accepter : fraude 50 ; 3ds : légitime 5 + 3, fraude 3 + 10 % × 200 ; refuser : fraude 3
+    assert metrics.cout_trois_zones(Y, DECISIONS, MONTANTS) == pytest.approx(50 + 8 + 23 + 3)
+    c = metrics.Couts(efficacite_3ds=1.0, refus_legitime=0.0, gene_3ds=0.0, alerte=0.0)
+    assert metrics.cout_trois_zones(Y, DECISIONS, MONTANTS, c) == 50.0  # seules les fraudes acceptées
+
+
+def test_cout_trois_zones_egal_a_la_simulation_des_seuils():
+    seuils = pytest.importorskip("ml.seuils")
+    rng = np.random.default_rng(0)
+    score = rng.random(500)
+    y = rng.random(500) < 0.1
+    montants = rng.uniform(1, 500, 500)
+    s3, sr = 0.3, 0.8
+    decisions = np.where(score < s3, "accepter", np.where(score < sr, "3ds", "refuser"))
+    assert metrics.cout_trois_zones(y, decisions, montants) == seuils.simuler(score, y, montants, s3, sr)["cout"]
+
+
+def test_metriques_decisions_fichier_vide():
+    m = metrics.metriques_decisions([], [], [])
+    assert m["matrice_confusion"] == {"vp": 0, "fp": 0, "fn": 0, "vn": 0}
+    assert m["cout_trois_zones"] == 0.0 and m["par_decision"]["3ds"]["fraudes"] == 0
+
+
+@pytest.mark.parametrize("decisions", [["accepter"] * 5, ["accepter"] * 5 + ["bloquer"]])
+def test_metriques_decisions_refuse_les_entrees_incoherentes(decisions):
+    with pytest.raises(ValueError):
+        metrics.metriques_decisions(Y, decisions, MONTANTS)

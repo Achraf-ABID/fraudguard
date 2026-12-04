@@ -174,6 +174,11 @@ class EtatCartesRedis:
         valeurs["modifie_le"] = str(int(time.time() * 1000))
         self._executer(lambda: self.r.hset(cle_carte(tenant_id, card_id), mapping=valeurs))
 
+    def lire_taux(self, tenant_id: str, type_: str) -> dict[str, float]:
+        """Toute la table (clé 3 ou 4) : sert à POST /upload, qui rejoue un fichier hors de Redis (M5-07)."""
+        brut = self._executer(lambda: self.r.hgetall(cle_taux(tenant_id, type_)))
+        return {_texte(k): _taux(v) for k, v in brut.items()}
+
     def definir_taux(self, tenant_id: str, type_: str, taux: dict[str, float], paquet: int = 1000) -> None:
         """Remplacement en bloc (docs/redis_keys.md § 3.3) : utilisé par l'export Gold (M3) et les tests."""
         cle = cle_taux(tenant_id, type_)

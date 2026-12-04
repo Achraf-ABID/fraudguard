@@ -447,10 +447,9 @@ class DemoApi:
         self._tracer("import_fichier", "fichier", nom_fichier)
         metriques = None
         if rapport.a_etiquette:
-            from ml.metrics import alertes_depuis_decisions
-            from ml.metrics import metriques as calculer
+            from ml.metrics import metriques_decisions
 
-            metriques = calculer(y, alertes_depuis_decisions(choisies), montants)
+            metriques = metriques_decisions(y, choisies, montants)
         return {"lignes": len(lignes), "rejetees": 0, "decisions": decisions, "metriques": metriques,
                 "avertissements": rapport.avertissements, "model_version": MODELE}
 

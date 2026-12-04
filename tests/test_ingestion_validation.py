@@ -99,3 +99,9 @@ def test_arret_apres_trop_d_erreurs():
     r = valider_csv(fichier(*[LIGNE.replace(",4.97,", ",x,")] * 50))
     assert len(r.erreurs) == MAX_ERREURS + 1
     assert "arrêtée" in r.erreurs[-1]
+
+
+def test_cartes_maestro_a_11_chiffres_de_sparkov_acceptees():
+    # fraudTest.csv contient des numéros à 11 chiffres : un vrai fichier Sparkov doit passer (M5-07)
+    assert valider_csv(fichier(LIGNE.replace("2703186189652095", "60416207185"))).valide
+    assert not valider_csv(fichier(LIGNE.replace("2703186189652095", "6041620718"))).valide  # 10 chiffres

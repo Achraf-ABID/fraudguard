@@ -130,6 +130,9 @@ class EtatCartesMemoire:
     def definir_taux(self, tenant_id: str, type_: str, taux: dict[str, float]) -> None:
         self._taux[(tenant_id, type_)] = dict(taux)
 
+    def lire_taux(self, tenant_id: str, type_: str) -> dict[str, float]:
+        return dict(self._taux.get((tenant_id, type_), {}))
+
     def _entrees(self, tenant_id: str, card_id: str) -> list[tuple[int, str]]:
         return [(ms, m) for m, ms in self._tx.get((tenant_id, card_id), {}).items()]
 
