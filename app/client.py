@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -121,7 +122,9 @@ class ApiClient:
 
     # 12
     def reseau(self, noeud_id: str, type_noeud: str = "client", profondeur: int = 1) -> dict:
-        return self._appel("GET", f"/graph/{noeud_id}", params={"type": type_noeud, "profondeur": profondeur})
+        # Un nom de commerçant peut contenir espaces, virgules ou « / » : encodé dans le chemin
+        return self._appel("GET", f"/graph/{quote(str(noeud_id), safe='')}",
+                           params={"type": type_noeud, "profondeur": profondeur})
 
     # 13
     def audit(self, **filtres) -> dict:

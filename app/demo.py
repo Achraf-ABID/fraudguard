@@ -438,34 +438,63 @@ class DemoApi:
         return {"lignes": len(lignes), "rejetees": 0, "decisions": decisions, "metriques": metriques,
                 "avertissements": rapport.avertissements, "model_version": MODELE}
 
-    def reseau(self, noeud_id: str, type_noeud: str = "client", profondeur: int = 1) -> dict:
-        self._exiger("testeur")
-        if type_noeud != "client":
-            raise ApiError(400, "type_non_gere", "La démo ne gère que les réseaux autour d'un client.")
-        c = self._client(int(noeud_id))
-        cartes = {k for k, v in self._cartes.items() if v["client_id"] == c["client_id"]}
-        noeuds = {f"client:{c['client_id']}": {"id": f"client:{c['client_id']}", "type": "client",
-                                               "label": self._nom_affiche(c), "risque": self._risque(c["client_id"])}}
-        liens: dict[tuple, dict] = {}
-        marchands = sorted(set(MARCHANDS))
+    def _paiements_reseau(self) -> dict[tuple[int, str], int]:
+        """(client, commerçant) -> nombre de paiements : ce que l'export Neo4j de M3-09 met dans le graphe."""
+        liens: dict[tuple[int, str], int] = {}
         for t in self._transactions:
-            if t["card_id"] not in cartes:
-                continue
-            m = f"marchand:{marchands.index(t['merchant']) + 1}"
-            noeuds.setdefault(m, {"id": m, "type": "marchand", "label": t["merchant"], "risque": None})
-            source = f"client:{c['client_id']}"
-            liens.setdefault((source, m), {"source": source, "cible": m, "type": "a_paye", "nb": 0})["nb"] += 1
-        if profondeur >= 2:
-            for t in self._transactions:
-                m = f"marchand:{marchands.index(t['merchant']) + 1}"
-                autre = self._cartes.get(t["card_id"])
-                if m in noeuds and autre and t["card_id"] not in cartes and len(noeuds) < 100:
-                    autre_c = self._clients[autre["client_id"]]
-                    cid = f"client:{autre_c['client_id']}"
-                    noeuds.setdefault(cid, {"id": cid, "type": "client", "label": self._nom_affiche(autre_c),
-                                            "risque": self._risque(autre_c["client_id"])})
-                    liens.setdefault((cid, m), {"source": cid, "cible": m, "type": "a_paye", "nb": 0})["nb"] += 1
-        return {"noeuds": list(noeuds.values()), "liens": list(liens.values())}
+            carte = self._cartes.get(t["card_id"])
+            if carte is not None:
+                cle = (carte["client_id"], t["merchant"])
+                liens[cle] = liens.get(cle, 0) + 1
+        return liens
+
+    def _risque_marchand(self, marchand: str) -> str:
+        ids = {t["transaction_id"] for t in self._transactions if t["merchant"] == marchand}
+        n = sum(1 for a in self._alertes.values() if a["transaction_id"] in ids and a["statut"] != "fausse_alerte")
+        return "eleve" if n >= 3 else "moyen" if n >= 1 else "faible"
+
+    def reseau(self, noeud_id: str, type_noeud: str = "client", profondeur: int = 1, limite: int = 100) -> dict:
+        """Comme GET /graph/{id} (M2-12) : départ d'un client ou d'un commerçant (identifié par son nom),
+        profondeur 1 ou 2, libellés des clients masqués selon le rôle, lecture tracée dans l'audit."""
+        self._exiger("testeur")
+        brut = str(noeud_id).strip()
+        if ":" in brut and brut.split(":", 1)[0] in ("client", "marchand"):
+            type_noeud, brut = brut.split(":", 1)
+        if type_noeud not in ("client", "marchand") or profondeur not in (1, 2):
+            raise ApiError(400, "requete_invalide", "Type (client ou marchand) ou profondeur (1 ou 2) invalide.")
+        paiements = self._paiements_reseau()
+        if type_noeud == "client":
+            try:
+                depart: int | str = int(brut)
+            except ValueError as exc:
+                raise ApiError(400, "requete_invalide", "Identifiant de client invalide.") from exc
+            self._client(depart)
+            retenus = {(c, m): nb for (c, m), nb in paiements.items() if c == depart}
+            if profondeur == 2:
+                marchands = {m for _, m in retenus}
+                retenus |= {(c, m): nb for (c, m), nb in paiements.items() if m in marchands}
+        else:
+            depart = brut
+            if not any(m == depart for _, m in paiements):
+                raise ApiError(404, "introuvable", "Commerçant introuvable.")
+            retenus = {(c, m): nb for (c, m), nb in paiements.items() if m == depart}
+            if profondeur == 2:
+                clients = {c for c, _ in retenus}
+                retenus |= {(c, m): nb for (c, m), nb in paiements.items() if c in clients}
+
+        noeuds: dict[str, dict] = {}
+        liens = []
+        for (cid, marchand), nb in sorted(retenus.items(), key=lambda x: -x[1])[:limite]:
+            client = self._clients.get(cid)
+            noeuds.setdefault(f"client:{cid}", {"id": f"client:{cid}", "type": "client",
+                                                "label": self._nom_affiche(client) if client else f"Client {cid}",
+                                                "risque": self._risque(cid) if client else None})
+            noeuds.setdefault(f"marchand:{marchand}", {"id": f"marchand:{marchand}", "type": "marchand",
+                                                       "label": marchand, "risque": self._risque_marchand(marchand)})
+            liens.append({"source": f"client:{cid}", "cible": f"marchand:{marchand}", "type": "a_paye", "nb": nb})
+        self._tracer("lecture_reseau", "reseau", f"{type_noeud}:{depart}",
+                     depart if type_noeud == "client" else None)
+        return {"noeuds": list(noeuds.values()), "liens": liens}
 
     def audit(self, **filtres) -> dict:
         self._exiger("superviseur")
