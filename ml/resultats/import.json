@@ -1,0 +1,391 @@
+{
+  "version": "lightgbm-fraudguard@2",
+  "seuils": {
+    "seuil_3ds": 0.004,
+    "seuil_refus": 0.13
+  },
+  "lignes": 100000,
+  "fraudes": 402,
+  "debut": "2020-06-21 12:14:25",
+  "fin": "2020-07-26 12:58:34",
+  "duree_s": 322.8,
+  "lignes_par_s": 309.8,
+  "comparaison": {
+    "tout le fichier": {
+      "lignes": 100000,
+      "fraudes": 402,
+      "hors ligne": {
+        "matrice_confusion": {
+          "vp": 387,
+          "fp": 194,
+          "fn": 15,
+          "vn": 99404
+        },
+        "precision": 0.6661,
+        "rappel": 0.9627,
+        "montant_intercepte": 201246.18,
+        "part_montant_intercepte": 0.9903,
+        "taux_alertes": 0.00581,
+        "taux_faux_positifs": 0.00194,
+        "cout_total": 4678.28,
+        "montant_fraude": 203211.46,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 15,
+            "legitimes": 99404,
+            "montant_fraude": 1965.28
+          },
+          "3ds": {
+            "fraudes": 19,
+            "legitimes": 164,
+            "montant_fraude": 2641.22
+          },
+          "refuser": {
+            "fraudes": 368,
+            "legitimes": 30,
+            "montant_fraude": 198604.96
+          }
+        },
+        "cout_trois_zones": 5542.4
+      },
+      "import": {
+        "matrice_confusion": {
+          "vp": 391,
+          "fp": 2985,
+          "fn": 11,
+          "vn": 96613
+        },
+        "precision": 0.1158,
+        "rappel": 0.9726,
+        "montant_intercepte": 201914.97,
+        "part_montant_intercepte": 0.9936,
+        "taux_alertes": 0.03376,
+        "taux_faux_positifs": 0.02985,
+        "cout_total": 26349.49,
+        "montant_fraude": 203211.46,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 11,
+            "legitimes": 96613,
+            "montant_fraude": 1296.49
+          },
+          "3ds": {
+            "fraudes": 21,
+            "legitimes": 1676,
+            "montant_fraude": 3123.18
+          },
+          "refuser": {
+            "fraudes": 370,
+            "legitimes": 1309,
+            "montant_fraude": 198791.79
+          }
+        },
+        "cout_trois_zones": 52841.81
+      },
+      "import sans taux": {
+        "matrice_confusion": {
+          "vp": 388,
+          "fp": 3095,
+          "fn": 14,
+          "vn": 96503
+        },
+        "precision": 0.1114,
+        "rappel": 0.9652,
+        "montant_intercepte": 201452.37,
+        "part_montant_intercepte": 0.9913,
+        "taux_alertes": 0.03483,
+        "taux_faux_positifs": 0.03095,
+        "cout_total": 27683.09,
+        "montant_fraude": 203211.46,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 14,
+            "legitimes": 96503,
+            "montant_fraude": 1759.09
+          },
+          "3ds": {
+            "fraudes": 19,
+            "legitimes": 1752,
+            "montant_fraude": 3877.15
+          },
+          "refuser": {
+            "fraudes": 369,
+            "legitimes": 1343,
+            "montant_fraude": 197575.22
+          }
+        },
+        "cout_trois_zones": 54930.81
+      },
+      "accord": {
+        "import": 0.971,
+        "import sans taux": 0.9697
+      }
+    },
+    "30 premiers jours": {
+      "lignes": 87645,
+      "fraudes": 358,
+      "hors ligne": {
+        "matrice_confusion": {
+          "vp": 345,
+          "fp": 179,
+          "fn": 13,
+          "vn": 87108
+        },
+        "precision": 0.6584,
+        "rappel": 0.9637,
+        "montant_intercepte": 183135.5,
+        "part_montant_intercepte": 0.9904,
+        "taux_alertes": 0.00598,
+        "taux_faux_positifs": 0.00204,
+        "cout_total": 4250.39,
+        "montant_fraude": 184918.89,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 13,
+            "legitimes": 87108,
+            "montant_fraude": 1783.39
+          },
+          "3ds": {
+            "fraudes": 16,
+            "legitimes": 151,
+            "montant_fraude": 1859.71
+          },
+          "refuser": {
+            "fraudes": 329,
+            "legitimes": 28,
+            "montant_fraude": 181275.79
+          }
+        },
+        "cout_trois_zones": 4996.36
+      },
+      "import": {
+        "matrice_confusion": {
+          "vp": 348,
+          "fp": 2969,
+          "fn": 10,
+          "vn": 84318
+        },
+        "precision": 0.1049,
+        "rappel": 0.9721,
+        "montant_intercepte": 183672.19,
+        "part_montant_intercepte": 0.9933,
+        "taux_alertes": 0.03785,
+        "taux_faux_positifs": 0.03388,
+        "cout_total": 26042.7,
+        "montant_fraude": 184918.89,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 10,
+            "legitimes": 84318,
+            "montant_fraude": 1246.7
+          },
+          "3ds": {
+            "fraudes": 17,
+            "legitimes": 1661,
+            "montant_fraude": 2209.57
+          },
+          "refuser": {
+            "fraudes": 331,
+            "legitimes": 1308,
+            "montant_fraude": 181462.62
+          }
+        },
+        "cout_trois_zones": 52423.66
+      },
+      "import sans taux": {
+        "matrice_confusion": {
+          "vp": 346,
+          "fp": 3079,
+          "fn": 12,
+          "vn": 84208
+        },
+        "precision": 0.101,
+        "rappel": 0.9665,
+        "montant_intercepte": 183341.69,
+        "part_montant_intercepte": 0.9915,
+        "taux_alertes": 0.03908,
+        "taux_faux_positifs": 0.03513,
+        "cout_total": 27247.2,
+        "montant_fraude": 184918.89,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 12,
+            "legitimes": 84208,
+            "montant_fraude": 1577.2
+          },
+          "3ds": {
+            "fraudes": 15,
+            "legitimes": 1737,
+            "montant_fraude": 2837.34
+          },
+          "refuser": {
+            "fraudes": 331,
+            "legitimes": 1342,
+            "montant_fraude": 180504.35
+          }
+        },
+        "cout_trois_zones": 54370.93
+      },
+      "accord": {
+        "import": 0.967,
+        "import sans taux": 0.9656
+      }
+    },
+    "après 30 jours": {
+      "lignes": 12355,
+      "fraudes": 44,
+      "hors ligne": {
+        "matrice_confusion": {
+          "vp": 42,
+          "fp": 15,
+          "fn": 2,
+          "vn": 12296
+        },
+        "precision": 0.7368,
+        "rappel": 0.9545,
+        "montant_intercepte": 18110.68,
+        "part_montant_intercepte": 0.9901,
+        "taux_alertes": 0.00461,
+        "taux_faux_positifs": 0.00121,
+        "cout_total": 427.89,
+        "montant_fraude": 18292.57,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 2,
+            "legitimes": 12296,
+            "montant_fraude": 181.89
+          },
+          "3ds": {
+            "fraudes": 3,
+            "legitimes": 13,
+            "montant_fraude": 781.51
+          },
+          "refuser": {
+            "fraudes": 39,
+            "legitimes": 2,
+            "montant_fraude": 17329.17
+          }
+        },
+        "cout_trois_zones": 546.04
+      },
+      "import": {
+        "matrice_confusion": {
+          "vp": 43,
+          "fp": 16,
+          "fn": 1,
+          "vn": 12295
+        },
+        "precision": 0.7288,
+        "rappel": 0.9773,
+        "montant_intercepte": 18242.78,
+        "part_montant_intercepte": 0.9973,
+        "taux_alertes": 0.00478,
+        "taux_faux_positifs": 0.0013,
+        "cout_total": 306.79,
+        "montant_fraude": 18292.57,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 1,
+            "legitimes": 12295,
+            "montant_fraude": 49.79
+          },
+          "3ds": {
+            "fraudes": 4,
+            "legitimes": 15,
+            "montant_fraude": 913.61
+          },
+          "refuser": {
+            "fraudes": 39,
+            "legitimes": 1,
+            "montant_fraude": 17329.17
+          }
+        },
+        "cout_trois_zones": 418.15
+      },
+      "import sans taux": {
+        "matrice_confusion": {
+          "vp": 42,
+          "fp": 16,
+          "fn": 2,
+          "vn": 12295
+        },
+        "precision": 0.7241,
+        "rappel": 0.9545,
+        "montant_intercepte": 18110.68,
+        "part_montant_intercepte": 0.9901,
+        "taux_alertes": 0.00469,
+        "taux_faux_positifs": 0.0013,
+        "cout_total": 435.89,
+        "montant_fraude": 18292.57,
+        "par_decision": {
+          "accepter": {
+            "fraudes": 2,
+            "legitimes": 12295,
+            "montant_fraude": 181.89
+          },
+          "3ds": {
+            "fraudes": 4,
+            "legitimes": 15,
+            "montant_fraude": 1039.81
+          },
+          "refuser": {
+            "fraudes": 38,
+            "legitimes": 1,
+            "montant_fraude": 17070.87
+          }
+        },
+        "cout_trois_zones": 559.87
+      },
+      "accord": {
+        "import": 0.9998,
+        "import sans taux": 0.9989
+      }
+    }
+  },
+  "reponse_upload": {
+    "lignes": 100000,
+    "rejetees": 0,
+    "decisions": {
+      "accepter": 96624,
+      "3ds": 1697,
+      "refuser": 1679
+    },
+    "metriques": {
+      "matrice_confusion": {
+        "vp": 391,
+        "fp": 2985,
+        "fn": 11,
+        "vn": 96613
+      },
+      "precision": 0.1158,
+      "rappel": 0.9726,
+      "montant_intercepte": 201914.97,
+      "part_montant_intercepte": 0.9936,
+      "taux_alertes": 0.03376,
+      "taux_faux_positifs": 0.02985,
+      "cout_total": 26349.49,
+      "montant_fraude": 203211.46,
+      "par_decision": {
+        "accepter": {
+          "fraudes": 11,
+          "legitimes": 96613,
+          "montant_fraude": 1296.49
+        },
+        "3ds": {
+          "fraudes": 21,
+          "legitimes": 1676,
+          "montant_fraude": 3123.18
+        },
+        "refuser": {
+          "fraudes": 370,
+          "legitimes": 1309,
+          "montant_fraude": 198791.79
+        }
+      },
+      "cout_trois_zones": 52841.81
+    },
+    "avertissements": [],
+    "model_version": "lightgbm-fraudguard@2"
+  },
+  "conclusion": "Sur tout le fichier, l'import trouve 97.3% des fraudes (hors ligne : 96.3%) avec une précision de 11.6% (hors ligne : 66.6%) ; coût 52,842 contre 5,542. Une fois que les cartes ont 30 jours d'historique dans le fichier, l'import prend la même décision que hors ligne pour 100.0% des paiements : l'écart vient du démarrage à froid des cartes au début du fichier, pas du calcul. Sans les taux du batch Gold, le coût passe à 54,931 : la page Importer doit lire les taux de Redis, ce que fait maintenant `POST /upload`."
+}
