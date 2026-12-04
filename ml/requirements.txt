@@ -11,3 +11,5 @@ scikit-learn>=1.3  # Isolation Forest (M5-04)
 # Modèle (M5-03) : LightGBM + registre MLflow
 lightgbm>=4.3
 mlflow>=3.0
+# Suivi de dérive (M5-08) : l'API d'Evidently change entre versions mineures
+evidently>=0.7.20,<0.8

@@ -13,6 +13,7 @@
 | `anomalie.py` | Isolation Forest appris sur les paiements légitimes (H3) | M5-04 |
 | `explication.py` | Valeurs SHAP de LightGBM, importance globale et graphiques | M5-04 |
 | `seuils.py` | Seuils accepter / 3DS / refuser choisis par le coût, sensibilité, simulation (H4) | M5-05 |
+| `derive.py` | Suivi de dérive avec Evidently : données, score et PR-AUC face à l'entraînement ; chaque nuit dans le DAG et dans MLflow ; mois par mois sur le rejeu (H7) | M5-08 |
 | `verifier_import.py` | Rejoue un vrai fichier par le code de `POST /upload` et le compare au calcul hors ligne (`resultats/import.md`) | M5-07 |
 | `features.py` | Les 22 features : calcul hors ligne (`calculer_features`) et en ligne pour l'API (`ProfilCarte`), mêmes valeurs (H8) | M5-02 |
 
@@ -32,6 +33,8 @@ python -m ml.train      # -> modèle dans MLflow + resultats/modele_v1.md + grap
 python -m ml.seuils     # -> resultats/seuils.md + seuils recommandés dans MLflow
 python -m ml.scenarios  # -> resultats/scenarios.md (les 5 scénarios de la démo, vérifiés avec le modèle)
 python -m ml.verifier_import   # -> resultats/import.md (page Importer comparée au calcul hors ligne)
+python -m ml.derive --historique              # -> resultats/derive.md (dérive mois par mois, H7)
+python -m ml.derive --date-calcul 2020-09-01   # une nuit -> data/ml/derive/*.html + MLflow (expérience fraudguard-derive)
 mlflow ui --backend-store-uri sqlite:///data/ml/mlflow.db   # interface MLflow : http://localhost:5000
 pip install jupyter && jupyter notebook ml/notebooks/01_eda.ipynb
 ```

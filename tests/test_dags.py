@@ -10,7 +10,8 @@ from dags.etapes import ETAPES, PAR_ID, Etape, commande, lancer, main, ordre
 
 ATTENDU = {
     "silver": set(), "qualite": {"silver"}, "gold": {"qualite"}, "entrepot": {"gold"}, "graphe": {"gold"},
-    "profils": {"gold"}, "feast": {"gold"}, "entrainement": {"feast"}, "publication": {"entrainement", "profils"},
+    "profils": {"gold"}, "feast": {"gold"}, "entrainement": {"feast"}, "derive": {"entrainement"},
+    "publication": {"entrainement", "profils"},
 }
 
 
@@ -53,7 +54,11 @@ def test_lancer_dans_l_ordre():
     assert lancer("2020-07-01", executer=lambda c: lances.append(c) or 0) == 0
     assert len(lances) == len(ETAPES)
     assert "batch/silver.py" in lances[0] and "dags.publication" in lances[-1]
-    assert "ml.train && " in lances[-2] and lances[-2].endswith("-m ml.seuils")  # seuils recalculés après chaque entraînement
+    entrainement = next(i for i, c in enumerate(lances) if "ml.train && " in c)
+    assert lances[entrainement].endswith("-m ml.seuils")  # seuils recalculés après chaque entraînement
+    derive = next(i for i, c in enumerate(lances) if "-m ml.derive" in c)
+    assert entrainement < derive  # dérive mesurée face au modèle servi (M5-08)
+    assert "--source gold" in lances[derive] and "--echec-si-alerte" in lances[derive]
 
 
 def test_un_echec_arrete_ce_qui_en_depend(capsys):
@@ -63,7 +68,7 @@ def test_un_echec_arrete_ce_qui_en_depend(capsys):
     assert lancer("2020-07-01", executer=executer) == 1
     resume = capsys.readouterr().out.split("Résumé : ")[1]
     assert "feast echec" in resume
-    assert "entrainement sautee" in resume and "publication sautee" in resume
+    assert "entrainement sautee" in resume and "publication sautee" in resume and "derive sautee" in resume
     assert "entrepot ok" in resume and "graphe ok" in resume and "profils ok" in resume
 
 
@@ -170,3 +175,10 @@ def test_dag_commandes_rendues(dag):
     assert rendre("gold", {"date_calcul": "", "jour": ""}).endswith("batch.gold --date-calcul 2026-12-04 ")
     avec = rendre("gold", {"date_calcul": "2020-07-01", "jour": "2020-06-25"})
     assert avec.endswith("--date-calcul 2020-07-01 --jour 2020-06-25")
+
+
+def test_une_alerte_de_derive_ne_bloque_pas_la_publication(capsys):
+    # M5-08 : la dérive ne fait qu'alerter (tâche rouge dans Airflow) ; le modèle est quand même publié
+    assert lancer("2020-07-01", executer=lambda cmd: 1 if "ml.derive" in cmd else 0) == 1
+    resume = capsys.readouterr().out.split("Résumé : ")[1]
+    assert "derive echec" in resume and "publication ok" in resume

@@ -8,6 +8,7 @@ silver -> qualite -> gold -> entrepot      (Superset, M3-10)
                          -> graphe        (Neo4j, M3-09)
                          -> profils       (taux de fraude + fiches de cartes dans Redis) -----------> publication
                          -> feast         (écart entraînement / production, M3-06) -> entrainement + seuils -> publication
+                                                                                            -> derive (M5-08)
 ```
 
 | Étape | Commande | S'arrête si… |
@@ -20,6 +21,7 @@ silver -> qualite -> gold -> entrepot      (Superset, M3-10)
 | `profils` | taux de la nuit dans Redis (`batch.gold … --redis`) + fiches de cartes (`api.amorcer_redis --cartes`) | Redis injoignable |
 | `feast` | `python -m features.preparer` puis `features.ecart` | écart > 0,1 % sur les features de carte |
 | `entrainement` | `python -m ml.donnees --source s3`, `ml.train`, puis `ml.seuils` (seuils choisis par le coût, M5-05) | — |
+| `derive` | `python -m ml.derive --date-calcul <nuit> --source gold --echec-si-alerte` (M5-08) | la PR-AUC des 30 derniers jours étiquetés baisse de plus de 5 points (alerte) |
 | `publication` | `python -m dags.publication` | pas de modèle « champion » ou pas de taux dans Redis |
 
 **Sécurité des données** : une étape en échec arrête tout ce qui en dépend. Un modèle n'est donc **jamais réentraîné
@@ -35,6 +37,13 @@ continuent (une panne de Neo4j n'empêche pas l'entrepôt de Superset d'être à
   écrit en étiquettes de la version « champion » dans MLflow. L'API les applique d'elle-même avec ce modèle
   (PR n°47), sauf si `SEUIL_3DS` / `SEUIL_REFUS` sont définis ou si la banque a réglé les siens
   (`PUT /config/thresholds`). `publication` affiche les seuils recommandés et ceux que l'API applique par défaut.
+
+**Suivi de dérive (M5-08)** : après l'entraînement, `derive` compare avec Evidently les 7 derniers jours de Gold à
+l'entraînement du modèle servi (22 features et score), puis mesure la PR-AUC des paiements dont la vérité est connue
+(30 à 60 jours avant la nuit). Rapport HTML dans `data/ml/derive/`, et chaque nuit dans MLflow (expérience
+`fraudguard-derive` : statut, part de features qui dérivent, PR-AUC). Une dérive des données seule est notée
+`a_surveiller` ; seule une **baisse de performance** met la tâche en échec (rouge dans Airflow). Rien n'en dépend :
+le modèle est publié quand même, l'échec sert d'alerte.
 
 Réglages : retries 1 (après 5 min), 2 h maximum par étape, deux nuits ne tournent jamais en même temps, pas de
 rattrapage des nuits passées au premier démarrage.
@@ -84,4 +93,4 @@ redémarrer l'API et son consommateur Kafka (ou leur ajouter un rechargement, à
 `tests/test_dags.py` : étapes et dépendances, commandes (et protection contre l'injection), modules appelés
 existants, arrêt de ce qui dépend d'une étape en échec, publication (avec et sans modèle). Avec Airflow installé :
 structure du DAG et commandes rendues pour une nuit donnée. Vérifié en local avec Airflow 2.10.5 : `dag.test()`
-enchaîne les 9 étapes ; une étape `feast` en échec passe `entrainement` et `publication` en `upstream_failed`.
+enchaîne les 10 étapes ; une étape `feast` en échec passe `entrainement` et `publication` en `upstream_failed`.
