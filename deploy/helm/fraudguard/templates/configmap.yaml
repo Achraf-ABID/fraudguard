@@ -1,0 +1,28 @@
+# Configuration non secrète, partagée par les services Python et le site
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fraudguard-config
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+data:
+  KAFKA_BOOTSTRAP: "kafka:29092"
+  SCHEMA_REGISTRY_URL: "http://schema-registry:8081"
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "fraudguard"
+  POSTGRES_USER: "fraudguard"
+  MONGO_DB: "fraudguard"
+  MLFLOW_TRACKING_URI: "http://mlflow:5000"
+  GRAPHE_URI: "bolt://neo4j:7687"
+  # Jetons : l'émetteur est l'adresse PUBLIQUE de Keycloak (celle que voit le navigateur)
+  KEYCLOAK_URL: "https://auth.{{ .Values.domaine }}"
+  KEYCLOAK_REALM: "fraudguard"
+  KEYCLOAK_AUDIENCE: "fraudguard-api"
+  KEYCLOAK_APP_CLIENT: "fraudguard-app"
+  APP_URL: "https://{{ .Values.domaine }}"
+  API_URL: "http://api:8000"
+  FRAUDGUARD_DEMO: "0"
+  # L'API est derrière Traefik : l'IP du client est dans X-Forwarded-For (audit, M2-10)
+  FRAUDGUARD_PROXY_CONFIANCE: "1"
+  MLFLOW_DISABLE_AGENT_HINT: "1"

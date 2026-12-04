@@ -1,0 +1,79 @@
+{{- $v := .Values -}}
+{{- $secret := $v.secretName -}}
+# ------------------------------------------------------------ PostgreSQL : base clients (M1) + base keycloak
+{{ include "fg.stockage" (dict "racine" . "nom" "postgres" "config" $v.postgres "chemin" "/var/lib/postgresql/data"
+  "ports" (list (dict "nom" "pg" "port" 5432))
+  "args" (list "-c" "wal_level=logical" "-c" "max_replication_slots=4" "-c" "max_wal_senders=4")
+  "env" (list
+    (dict "name" "POSTGRES_DB" "value" "fraudguard")
+    (dict "name" "POSTGRES_USER" "value" "fraudguard")
+    (dict "name" "POSTGRES_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $secret "key" "POSTGRES_PASSWORD")))
+    (dict "name" "PGDATA" "value" "/var/lib/postgresql/data/pgdata"))
+  "sonde" (dict "exec" (dict "command" (list "pg_isready" "-U" "fraudguard")) "periodSeconds" 10)
+  "montages" (list (dict "name" "init" "mountPath" "/docker-entrypoint-initdb.d" "readOnly" true))
+  "volumes" (list (dict "name" "init" "configMap" (dict "name" "fraudguard-init-postgres" "optional" true)))) }}
+---
+# ------------------------------------------------------------ Redis : état des cartes (M2-05)
+{{ include "fg.stockage" (dict "racine" . "nom" "redis" "config" $v.redis "chemin" "/data"
+  "ports" (list (dict "nom" "redis" "port" 6379))
+  "args" (list "redis-server" "--requirepass" "$(REDIS_PASSWORD)" "--appendonly" "yes" "--appendfsync" "everysec"
+    "--maxmemory-policy" "noeviction")
+  "env" (list (dict "name" "REDIS_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $secret "key" "REDIS_PASSWORD"))))
+  "sonde" (dict "tcpSocket" (dict "port" 6379) "periodSeconds" 10)) }}
+---
+# ------------------------------------------------------------ MongoDB : alertes et journal des décisions (M4, M2-08)
+{{ include "fg.stockage" (dict "racine" . "nom" "mongo" "config" $v.mongo "chemin" "/data/db"
+  "ports" (list (dict "nom" "mongo" "port" 27017))
+  "env" (list
+    (dict "name" "MONGO_INITDB_ROOT_USERNAME" "value" "fraudguard")
+    (dict "name" "MONGO_INITDB_ROOT_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $secret "key" "MONGO_PASSWORD"))))
+  "sonde" (dict "tcpSocket" (dict "port" 27017) "periodSeconds" 10)) }}
+---
+# ------------------------------------------------------------ Kafka (KRaft, un nœud) : transactions, decisions
+{{ include "fg.stockage" (dict "racine" . "nom" "kafka" "config" $v.kafka "chemin" "/var/lib/kafka/data"
+  "ports" (list (dict "nom" "kafka" "port" 29092) (dict "nom" "controleur" "port" 29093))
+  "securitePod" (dict "fsGroup" 1000)
+  "env" (list
+    (dict "name" "KAFKA_NODE_ID" "value" "1")
+    (dict "name" "KAFKA_PROCESS_ROLES" "value" "broker,controller")
+    (dict "name" "KAFKA_LISTENERS" "value" "PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093")
+    (dict "name" "KAFKA_ADVERTISED_LISTENERS" "value" "PLAINTEXT://kafka:29092")
+    (dict "name" "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP" "value" "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT")
+    (dict "name" "KAFKA_CONTROLLER_LISTENER_NAMES" "value" "CONTROLLER")
+    (dict "name" "KAFKA_CONTROLLER_QUORUM_VOTERS" "value" "1@localhost:29093")
+    (dict "name" "KAFKA_INTER_BROKER_LISTENER_NAME" "value" "PLAINTEXT")
+    (dict "name" "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR" "value" "1")
+    (dict "name" "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR" "value" "1")
+    (dict "name" "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR" "value" "1")
+    (dict "name" "KAFKA_NUM_PARTITIONS" "value" "6")
+    (dict "name" "KAFKA_LOG_DIRS" "value" "/var/lib/kafka/data/logs")
+    (dict "name" "CLUSTER_ID" "value" "MkU3OEVBNTcwNTJENDM2Qk"))
+  "sonde" (dict "tcpSocket" (dict "port" 29092) "periodSeconds" 10)) }}
+---
+# ------------------------------------------------------------ Schema Registry : contrat Avro (M1)
+{{ include "fg.stockage" (dict "racine" . "nom" "schema-registry" "config" $v.schemaRegistry
+  "ports" (list (dict "nom" "http" "port" 8081))
+  "env" (list
+    (dict "name" "SCHEMA_REGISTRY_HOST_NAME" "value" "schema-registry")
+    (dict "name" "SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS" "value" "kafka:29092")
+    (dict "name" "SCHEMA_REGISTRY_LISTENERS" "value" "http://0.0.0.0:8081"))
+  "sonde" (dict "httpGet" (dict "path" "/subjects" "port" 8081) "periodSeconds" 10)) }}
+---
+# ------------------------------------------------------------ MLflow : registre des modèles (M5), lu par /score
+{{ include "fg.stockage" (dict "racine" . "nom" "mlflow" "config" $v.mlflow "chemin" "/mlflow"
+  "ports" (list (dict "nom" "http" "port" 5000))
+  "args" (list "mlflow" "server" "--host" "0.0.0.0" "--port" "5000" "--workers" "2"
+    "--backend-store-uri" "sqlite:////mlflow/mlflow.db" "--artifacts-destination" "/mlflow/artifacts" "--serve-artifacts"
+    "--allowed-hosts" "localhost:*,127.0.0.1:*,mlflow:5000,mlflow")
+  "sonde" (dict "httpGet" (dict "path" "/health" "port" 5000) "periodSeconds" 10)) }}
+{{- if $v.neo4j.actif }}
+---
+# ------------------------------------------------------------ Neo4j : graphe client – carte – marchand (M3-09)
+{{ include "fg.stockage" (dict "racine" . "nom" "neo4j" "config" $v.neo4j "chemin" "/data"
+  "ports" (list (dict "nom" "bolt" "port" 7687) (dict "nom" "http" "port" 7474))
+  "env" (list
+    (dict "name" "NEO4J_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $secret "key" "NEO4J_PASSWORD")))
+    (dict "name" "NEO4J_AUTH" "value" "neo4j/$(NEO4J_PASSWORD)")
+    (dict "name" "NEO4J_server_memory_heap_max__size" "value" "1G"))
+  "sonde" (dict "tcpSocket" (dict "port" 7687) "periodSeconds" 10)) }}
+{{- end }}

@@ -1,0 +1,93 @@
+# =====================================================================
+#  FraudGuard - valeurs du chart (M2-13). Guide : deploy/k8s/README.md
+#  Les secrets ne sont JAMAIS ici : ils sont dans le Secret « secretName »,
+#  créé par le workflow de déploiement à partir des secrets GitHub.
+# =====================================================================
+
+# Domaine public : le site sur <domaine>, l'API sur api.<domaine>, Keycloak sur auth.<domaine>
+# Sans nom de domaine acheté : <IP-publique>.sslip.io (ex. 203-0-113-7.sslip.io)
+domaine: fraudguard.example.org
+
+banque: banque-demo          # tenant de démonstration
+secretName: fraudguard-secrets
+
+tls:
+  actif: true
+  # cert-manager + Let's Encrypt (certificat HTTPS gratuit, renouvelé tout seul)
+  clusterIssuer: letsencrypt
+  creerClusterIssuer: true
+  email: ""                  # adresse de contact Let's Encrypt (obligatoire si creerClusterIssuer)
+  serveurAcme: https://acme-v02.api.letsencrypt.org/directory
+
+ingress:
+  className: traefik          # contrôleur fourni avec k3s
+
+images:
+  python:
+    depot: ghcr.io/achraf-abid/fraudguard-python
+    tag: latest
+  app:
+    depot: ghcr.io/achraf-abid/fraudguard-app
+    tag: latest
+  pullPolicy: IfNotPresent
+
+# Les services Python (même image fraudguard-python, commandes différentes)
+api:
+  replicas: 2
+  ressources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+
+consommateurs:
+  # décision en continu : topic « transactions » -> « decisions » (M2-04)
+  score:
+    actif: true
+    commande: ["python", "-m", "api.consumer"]
+    ressources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+  # « decisions » -> alertes MongoDB (M4-04)
+  alertes:
+    actif: true
+    commande: ["python", "-m", "alerts.consumer"]
+    ressources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 256Mi } }
+  # blocages de cartes : Debezium -> Redis (M1-07) ; inutile tant que Debezium n'est pas déployé
+  cartesRedis:
+    actif: false
+    commande: ["python", "-m", "ingestion.cartes_redis"]
+    ressources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 256Mi } }
+
+app:
+  replicas: 1
+  ressources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } }
+
+# Stockages : un StatefulSet chacun, un volume persistant (k3s : local-path)
+stockageClasse: ""            # vide = classe par défaut du cluster
+
+postgres:
+  image: postgres:16
+  taille: 5Gi
+  ressources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+redis:
+  image: redis:7.4
+  taille: 1Gi
+  ressources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+mongo:
+  image: mongo:7.0
+  taille: 5Gi
+  ressources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+kafka:
+  image: confluentinc/cp-kafka:7.6.1
+  taille: 10Gi
+  ressources: { requests: { cpu: 250m, memory: 1Gi }, limits: { memory: 2Gi } }
+schemaRegistry:
+  image: confluentinc/cp-schema-registry:7.6.1
+  ressources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 768Mi } }
+mlflow:
+  image: ghcr.io/mlflow/mlflow:v3.18.0
+  taille: 5Gi
+  ressources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 1Gi } }
+neo4j:
+  actif: true
+  image: neo4j:5.26-community
+  taille: 5Gi
+  ressources: { requests: { cpu: 250m, memory: 1Gi }, limits: { memory: 2Gi } }
+keycloak:
+  image: quay.io/keycloak/keycloak:26.0
+  ressources: { requests: { cpu: 250m, memory: 768Mi }, limits: { memory: 1536Mi } }

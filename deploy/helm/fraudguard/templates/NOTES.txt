@@ -1,0 +1,8 @@
+FraudGuard est déployé dans le namespace {{ .Release.Namespace }}.
+
+  Site     : https://{{ .Values.domaine }}
+  API      : https://api.{{ .Values.domaine }}/health   (documentation : /docs)
+  Keycloak : https://auth.{{ .Values.domaine }}
+
+Suivre le démarrage :   kubectl -n {{ .Release.Namespace }} get pods -w
+Certificat HTTPS :       kubectl -n {{ .Release.Namespace }} get certificate
