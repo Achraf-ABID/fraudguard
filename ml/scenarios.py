@@ -5,7 +5,7 @@ observés dans Sparkov (docs/donnees.md § 6) :
 
     1. normal         une journée ordinaire                           -> tout est accepté
     2. nuit_en_ligne  gros achat en ligne en pleine nuit              -> alerte
-    3. episode        carte compromise : ~8 achats en 2 jours, la nuit -> alertes de plus en plus fortes
+    3. episode        carte compromise : 8 achats en 2 jours, la nuit -> le 1er passe, puis refus
     4. petits_montants très petits paiements de nuit (test de carte)  -> accepté : LIMITE CONNUE du modèle
     5. vacances       gros achats en journée, loin de chez soi        -> accepté (pas de fausse alerte)
 
@@ -69,11 +69,12 @@ SCENARIOS: dict[str, dict] = {
     },
     "episode": {
         "titre": "Carte compromise",
-        "texte": "Le schéma typique de Sparkov : une dizaine de gros achats en deux jours, surtout la nuit, en "
-                 "ligne et en supermarché.",
+        "texte": "Le schéma typique de Sparkov : une série de gros achats en deux jours, surtout la nuit, en "
+                 "ligne et en supermarché. Le premier passe inaperçu ; dès le deuxième, le modèle voit la "
+                 "rupture de rythme de la carte et refuse.",
         "icone": "credit-card", "teinte": "rose",
         "etapes": [
-            (2, 22, 40, 312.0, "shopping_net", "fraud_Kozey-Boehm", 70, "alerte"),
+            (2, 22, 40, 312.0, "shopping_net", "fraud_Kozey-Boehm", 70, "accepter"),  # achat isolé : pas encore vu
             (1, 0, 55, 868.0, "misc_net", "fraud_Kuhn LLC", 85, "alerte"),
             (1, 3, 20, 294.0, "grocery_pos", "fraud_Rippin, Kub and Mann", 40, "alerte"),
             (1, 22, 15, 1024.0, "shopping_net", "fraud_Kozey-Boehm", 70, "alerte"),
