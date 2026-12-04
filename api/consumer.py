@@ -89,7 +89,8 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
         cartes = EtatCartesMemoire()
     from api.modele_service import charger_modele
 
-    (modele, etat), seuils = charger_modele(), seuils_par_defaut()
+    modele, etat = charger_modele()
+    seuils = seuils_par_defaut(modele)
     if etat["secours"]:
         print(f"Modèle indisponible ({etat['erreur']}) : règles en secours", file=sys.stderr)
     latences = Latences()

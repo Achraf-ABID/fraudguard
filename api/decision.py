@@ -18,12 +18,26 @@ from api.cartes import EtatCartes, tx_pour_features
 from api.schemas import Transaction
 from ml.features import ProfilCarte
 
+SEUILS_DU_CODE = {"seuil_3ds": 0.50, "seuil_refus": 0.85}  # ceux des règles provisoires (M2-04)
 
-def seuils_par_defaut() -> dict:
-    return {
-        "seuil_3ds": float(os.getenv("SEUIL_3DS", "0.50")),
-        "seuil_refus": float(os.getenv("SEUIL_REFUS", "0.85")),
-    }
+
+def seuils_par_defaut(modele=None) -> dict:
+    """Seuils appliqués quand la banque n'en a pas réglé (PUT /config/thresholds prime toujours).
+
+    Ordre : variables SEUIL_3DS / SEUIL_REFUS si elles sont définies, sinon le réglage choisi par
+    le coût et publié avec le modèle dans MLflow (M5-05, `modele.seuils_recommandes`), sinon
+    0,50 / 0,85. Les seuils du modèle n'ont de sens qu'avec CE modèle : jamais avec les règles.
+    """
+    seuils = dict(SEUILS_DU_CODE)
+    recommandes = getattr(modele, "seuils_recommandes", None) or {}
+    if {"seuil_3ds", "seuil_refus"} <= set(recommandes):
+        candidat = {k: float(recommandes[k]) for k in seuils}
+        if 0 < candidat["seuil_3ds"] < candidat["seuil_refus"] <= 1:
+            seuils = candidat
+    for cle, variable in (("seuil_3ds", "SEUIL_3DS"), ("seuil_refus", "SEUIL_REFUS")):
+        if os.getenv(variable):
+            seuils[cle] = float(os.environ[variable])
+    return seuils
 
 
 def appliquer_seuils(score: float, seuils: dict) -> str:

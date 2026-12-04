@@ -53,6 +53,7 @@ def brancher_stockage(app: FastAPI) -> None:
 def brancher_modele(app: FastAPI) -> None:
     """Modèle de M5 depuis MLflow ou un fichier, règles en secours (api/modele_service.py, M2-07)."""
     app.state.modele, app.state.modele_etat = charger_modele()
+    app.state.seuils = seuils_par_defaut(app.state.modele)  # réglage de M5-05 publié avec le modèle
 
 
 @asynccontextmanager
