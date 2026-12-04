@@ -1,28 +1,28 @@
 # Simulation de l'effet des seuils sur le coût (M5-09) — modèle lightgbm-fraudguard@2
 
-Contrôle sur les 194 jours de la période rejouée (fraudTest). Chaque jour joue le rôle des « dernières 24 h » de la page Réglages : on simule le passage du réglage recommandé (0.004 / 0.13) à un autre, puis on compare au coût **réel** du même jour (vérité complète, connue après coup). Coût à trois zones de M5-05.
+Contrôle sur les 194 jours de la période rejouée (fraudTest). Chaque jour joue le rôle des « dernières 24 h » de la page Réglages : on simule le passage du réglage recommandé (0.004 / 0.13) à un autre, puis on compare au coût **réel** (vérité complète, connue après coup). Coût à trois zones de M5-05.
 
-Méthodes comparées :
-- **score calibré (M5-09)** : vérité connue sinon probabilité de fraude par tranche de score, apprise sur la validation ;
-- **score brut** : le score du modèle pris comme probabilité ;
-- **alertes traitées seulement** : méthode provisoire de l'API, vérité des alertes du réglage actuel (toutes supposées traitées), aucune fraude parmi les paiements acceptés.
+Sur les dernières 24 h, la vérité n'est connue que pour les alertes déjà traitées par un analyste. Trois cas : aucune alerte encore traitée, la moitié, toutes. Méthodes :
+- **M5-09** : vérité des alertes traitées, sinon probabilité de fraude par tranche de score (calibrée sur la validation) ;
+- **score brut** : idem, mais le score du modèle pris tel quel comme probabilité ;
+- **provisoire** : calcul de l'API avant M5-09, vérité des alertes traitées et aucune fraude ailleurs.
 
-| Réglage essayé | Écart réel sur la période | Méthode | Écart simulé | Bon sens du conseil | Erreur médiane / jour |
-|---|---:|---|---:|---:|---:|
-| ancien réglage de l'API (0,50 / 0,85) | +51,820 | score calibré (M5-09) | +59,102 | 54% | 242 |
-| | | score brut | +24,056 | 62% | 114 |
-| | | alertes traitées seulement | +51,820 | 100% | 0 |
-| plus strict (0,002 / 0,10) | +992 | score calibré (M5-09) | +727 | 65% | 17 |
-| | | score brut | +4,119 | 89% | 3 |
-| | | alertes traitées seulement | +4,066 | 95% | 0 |
-| plus souple (0,01 / 0,20) | +1,307 | score calibré (M5-09) | +2,713 | 46% | 27 |
-| | | score brut | -2,951 | 85% | 6 |
-| | | alertes traitées seulement | +1,307 | 100% | 0 |
-| beaucoup plus souple (0,05 / 0,50) | +10,531 | score calibré (M5-09) | +15,199 | 40% | 101 |
-| | | score brut | -1,930 | 61% | 37 |
-| | | alertes traitées seulement | +10,531 | 100% | 0 |
+Écart de coût sur toute la période si l'on passait au réglage essayé (positif = plus cher) :
 
-« Bon sens du conseil » : part des jours où la simulation annonce, comme la réalité, que le coût monte ou baisse.
+| Vérité disponible | Méthode | ancien réglage de l'API (0,50 / 0,85) | plus strict (0,002 / 0,10) | plus souple (0,01 / 0,20) | beaucoup plus souple (0,05 / 0,50) | Bon sens, semaine par semaine |
+|---|---|---:|---:|---:|---:|---:|
+| — | **réel** | **+51 820** | **+992** | **+1 307** | **+10 531** | — |
+| aucune alerte traitée | M5-09 : vérité connue + score calibré | +59 102 | +727 | +2 713 | +15 199 | 56% |
+| | vérité connue + score brut | +24 056 | +4 119 | -2 951 | -1 930 | 70% |
+| | provisoire : vérité connue, aucune fraude ailleurs | -16 536 | +4 876 | -4 588 | -10 412 | 55% |
+| la moitié traitée | M5-09 : vérité connue + score calibré | +56 634 | +651 | -26 | +11 228 | 64% |
+| | vérité connue + score brut | +38 463 | +3 933 | -2 962 | +2 857 | 86% |
+| | provisoire : vérité connue, aucune fraude ailleurs | +17 490 | +4 587 | -3 761 | -1 211 | 78% |
+| toutes traitées | M5-09 : vérité connue + score calibré | +51 819 | +437 | +1 307 | +10 531 | 90% |
+| | vérité connue + score brut | +51 819 | +3 564 | +1 307 | +10 531 | 95% |
+| | provisoire : vérité connue, aucune fraude ailleurs | +51 820 | +4 066 | +1 307 | +10 531 | 96% |
+
+« Bon sens » : part des semaines (×4 réglages) où la simulation annonce, comme la réalité, que le coût monte ou baisse.
 
 ## Calibration : fraudes attendues contre fraudes réelles sur la période rejouée
 
@@ -38,4 +38,4 @@ Méthodes comparées :
 
 ## Conclusion
 
-La simulation calibrée donne le bon sens du conseil 51% des jours en moyenne, contre 99% pour la méthode provisoire (alertes traitées seulement). Sur la période rejouée, elle attend 2,082 fraudes pour 2,145 réelles : la calibration est apprise sur la validation, où la fraude est plus fréquente ; ml.seuils la réapprend chaque nuit avec le modèle.
+Quand aucune alerte n'est encore traitée (le cas normal pour des paiements de moins de 24 h), la simulation M5-09 donne le bon sens 56% des semaines, contre 55% pour le calcul provisoire et 70% pour le score brut ; avec la moitié des alertes traitées : 64% contre 78%. Quand toutes les alertes sont traitées, les méthodes se rejoignent : avec les seuils recommandés, presque toutes les fraudes déclenchent une alerte. La calibration attend 2,082 fraudes pour 2,145 réelles sur la période rejouée ; ml.seuils la réapprend chaque nuit avec le modèle.
