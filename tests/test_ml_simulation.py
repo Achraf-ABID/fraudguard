@@ -93,10 +93,13 @@ def test_controle_la_methode_provisoire_ne_voit_pas_les_fraudes_rattrapees():
     aucune = res["cas"]["aucune alerte traitée"]
     assert aucune[simulation.M509]["reglages"]["plus strict"]["simule"] < 0
     assert aucune[simulation.PROVISOIRE]["reglages"]["plus strict"]["simule"] > 0  # elle conseille l'inverse
-    assert aucune[simulation.M509]["bon_sens_semaines"] > aucune[simulation.PROVISOIRE]["bon_sens_semaines"]
+    assert aucune[simulation.M509]["reglages"]["plus strict"]["bon_sens_total"]
+    assert not aucune[simulation.PROVISOIRE]["reglages"]["plus strict"]["bon_sens_total"]
+    assert aucune[simulation.M509]["bons_totaux"] == 1 and aucune[simulation.PROVISOIRE]["bons_totaux"] == 0
     # toute la vérité des alertes : M5-09 garde l'avantage, la provisoire ne voit toujours pas les fraudes acceptées
     toutes = res["cas"]["toutes traitées"]
-    assert toutes[simulation.M509]["bon_sens_semaines"] >= toutes[simulation.PROVISOIRE]["bon_sens_semaines"]
+    assert toutes[simulation.M509]["reglages"]["plus strict"]["erreur_relative"] <= (
+        toutes[simulation.PROVISOIRE]["reglages"]["plus strict"]["erreur_relative"])
 
     complet = {"version": "test@1", "avant": (0.5, 0.9), "controle": res,
                "calibration_rejeu": [{"mois": "2020-07", "paiements": 10, "fraudes": 2, "calibre": 2.1, "brut": 3.0}]}

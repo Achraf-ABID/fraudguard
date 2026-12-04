@@ -229,16 +229,19 @@ def controler(jours: list[tuple], avant: tuple, calibration: Calibration, paires
     for cas in traitees:
         resultats[cas] = {}
         for nom in (M509, BRUT, PROVISOIRE):
-            bons, total = 0, 0
             lignes = {}
             for reglage in paires:
                 reel = np.asarray(ecarts[(cas, REEL, reglage)])
                 est = np.asarray(ecarts[(cas, nom, reglage)])
                 rs, es = par_semaine(reel), par_semaine(est)
-                bons += int((np.sign(rs) == np.sign(es)).sum())
-                total += len(rs)
-                lignes[reglage] = {"simule": round(float(est.sum()), 2), "reel": round(float(reel.sum()), 2)}
-            resultats[cas][nom] = {"reglages": lignes, "bon_sens_semaines": round(bons / total, 4) if total else None}
+                lignes[reglage] = {
+                    "simule": round(float(est.sum()), 2), "reel": round(float(reel.sum()), 2),
+                    "bon_sens_total": bool(np.sign(est.sum()) == np.sign(reel.sum())),
+                    "erreur_relative": round(float(abs(est.sum() - reel.sum()) / max(abs(reel.sum()), 1.0)), 4),
+                    "bon_sens_semaines": round(float((np.sign(rs) == np.sign(es)).mean()), 4) if len(rs) else None,
+                }
+            resultats[cas][nom] = {"reglages": lignes,
+                                   "bons_totaux": sum(v["bon_sens_total"] for v in lignes.values())}
     reels = {r: round(float(np.sum(ecarts[(next(iter(traitees)), REEL, r)])), 2) for r in paires}
     return {"jours": len(jours), "semaines": int(semaine.max()) + 1 if len(jours) else 0, "reel": reels,
             "cas": resultats}
@@ -269,19 +272,23 @@ def rapport(res: dict) -> str:
         "",
         "Écart de coût sur toute la période si l'on passait au réglage essayé (positif = plus cher) :",
         "",
-        "| Vérité disponible | Méthode | " + " | ".join(paires) + " | Bon sens, semaine par semaine |",
+        "| Vérité disponible | Méthode | " + " | ".join(paires) + " | Bon sens sur le total |",
         "|---|---|" + "---:|" * len(paires) + "---:|",
         "| — | **réel** | " + " | ".join(f"**{_k(ctl['reel'][r])}**" for r in paires) + " | — |",
     ]
     for cas, meth in ctl["cas"].items():
         for i, (nom, m) in enumerate(meth.items()):
             debut = f"| {cas}" if i == 0 else "|"
-            cellules = " | ".join(_k(m["reglages"][r]["simule"]) for r in paires)
-            lignes.append(f"{debut} | {nom} | {cellules} | {m['bon_sens_semaines']:.0%} |")
+            cellules = " | ".join(
+                f"{_k(v['simule'])}{'' if v['bon_sens_total'] else ' ✗'} ({v['bon_sens_semaines']:.0%})"
+                for v in (m["reglages"][r] for r in paires))
+            lignes.append(f"{debut} | {nom} | {cellules} | {m['bons_totaux']} / {len(paires)} |")
     lignes += [
         "",
-        (f"« Bon sens » : part des semaines (×{len(paires)} réglages) où la simulation annonce, comme la réalité, "
-         "que le coût monte ou baisse."),
+        ("Chaque case : écart simulé sur la période (✗ = sens contraire à la réalité), et entre parenthèses la part des "
+         f"{ctl['semaines']} semaines où la simulation annonce le bon sens. Pour les réglages proches de l'optimum, "
+         "l'effet réel est minime (quelques dollars par jour) et change de signe d'une semaine à l'autre : seul le "
+         "total a du sens."),
         "",
         "## Calibration : fraudes attendues contre fraudes réelles sur la période rejouée",
         "",
@@ -299,18 +306,24 @@ def rapport(res: dict) -> str:
 
 def conclusion(res: dict) -> str:
     cas = res["controle"]["cas"]
-    aucune, moitie = cas["aucune alerte traitée"], cas["la moitié traitée"]
+    aucune = cas["aucune alerte traitée"]
+    n = len(res["controle"]["reel"])
+    ancien = next(iter(res["controle"]["reel"]))
+    m, prov = aucune[M509]["reglages"][ancien], aucune[PROVISOIRE]["reglages"][ancien]
     tot = res["calibration_rejeu"]
-    reel, attendu = sum(m["fraudes"] for m in tot), sum(m["calibre"] for m in tot)
-    return (f"Quand aucune alerte n'est encore traitée (le cas normal pour des paiements de moins de 24 h), la "
-            f"simulation M5-09 donne le bon sens {aucune[M509]['bon_sens_semaines']:.0%} des semaines, contre "
-            f"{aucune[PROVISOIRE]['bon_sens_semaines']:.0%} pour le calcul provisoire et "
-            f"{aucune[BRUT]['bon_sens_semaines']:.0%} pour le score brut ; avec la moitié des alertes traitées : "
-            f"{moitie[M509]['bon_sens_semaines']:.0%} contre {moitie[PROVISOIRE]['bon_sens_semaines']:.0%}. "
-            "Quand toutes les alertes sont traitées, les méthodes se rejoignent : avec les seuils recommandés, "
-            "presque toutes les fraudes déclenchent une alerte. La calibration attend "
-            f"{attendu:,.0f} fraudes pour {reel:,} réelles sur la période rejouée ; ml.seuils la réapprend chaque "
-            "nuit avec le modèle.")
+    reel, attendu, brut = (sum(x["fraudes"] for x in tot), sum(x["calibre"] for x in tot),
+                           sum(x["brut"] for x in tot))
+    erreur_prov = ("" if prov["bon_sens_total"] else " (il ne voit pas les fraudes parmi les paiements acceptés et "
+                   "conseillerait donc ce retour)")
+    biais = "sous-estime" if brut < reel else "surestime"
+    return (f"Sans aucune alerte traitée (le cas normal pour des paiements de moins de 24 h), la simulation M5-09 "
+            f"annonce le bon sens de l'écart de coût pour {aucune[M509]['bons_totaux']} réglages sur {n}, le score "
+            f"brut pour {aucune[BRUT]['bons_totaux']}, le calcul provisoire pour {aucune[PROVISOIRE]['bons_totaux']}. "
+            f"Exemple : revenir à « {ancien} » coûterait en réalité {_k(m['reel'])} $ sur la période ; M5-09 "
+            f"l'estime à {_k(m['simule'])} $, le calcul provisoire à {_k(prov['simule'])} ${erreur_prov}. "
+            f"Le score brut {biais} le nombre de fraudes ({brut:,.0f} pour {reel:,} réelles) ; la calibration "
+            f"en attend {attendu:,.0f}. Plus les alertes sont traitées, plus toutes les méthodes se rapprochent "
+            "de la réalité.")
 
 
 def main(argv=None) -> int:
