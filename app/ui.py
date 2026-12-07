@@ -62,6 +62,13 @@ def categorie(code: str | None) -> str:
     return CATEGORIES.get(code or "", code or "—")
 
 
+def est_conforme(decision: str, attendu: str | None) -> bool:
+    """Décision conforme au scénario de M5-06 : « alerte » = 3ds ou refuser, « accepter » = accepter."""
+    if attendu is None:
+        return True
+    return (decision != "accepter") == (attendu == "alerte")
+
+
 # Champs d'identité visibles par rôle (docs/api.md § 1.5). Sert seulement à choisir le bon mot quand
 # l'API renvoie null : « masqué » (le rôle n'y a pas droit) ou « non renseigné » (absent de la base).
 VISIBLE_PAR_ROLE = {
@@ -125,10 +132,3 @@ def effets_effacement(reponse: dict) -> list[str]:
     if reponse.get("conservation_legale"):
         lignes.append(reponse["conservation_legale"][:1].upper() + reponse["conservation_legale"][1:])
     return lignes
-
-
-def est_conforme(decision: str, attendu: str | None) -> bool:
-    """Décision conforme au scénario de M5-06 : « alerte » = 3ds ou refuser, « accepter » = accepter."""
-    if attendu is None:
-        return True
-    return (decision != "accepter") == (attendu == "alerte")
