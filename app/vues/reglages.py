@@ -21,8 +21,8 @@ except ApiError as e:
 design.grille(
     design.kpi("fingerprint", "Seuil 3D Secure", f"{actuels['seuil_3ds']:.3f}", teinte="peche"),
     design.kpi("ban", "Seuil de refus", f"{actuels['seuil_refus']:.3f}", teinte="rose"),
-    design.kpi("time-past", "Dernier réglage", ui.date_iso(actuels["maj_le"]).split(" ")[0],
-               f"à {ui.date_iso(actuels['maj_le']).split(' ')[1]} par {actuels['maj_par']}", "lavande"),
+    design.kpi("time-past", "Dernier réglage", *ui.dernier_reglage(actuels.get("maj_le"), actuels.get("maj_par")),
+               "lavande"),
 )
 
 with st.container(key="carte_seuils"):

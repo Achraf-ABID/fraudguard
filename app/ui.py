@@ -120,3 +120,12 @@ def effets_effacement(reponse: dict) -> list[str]:
     if reponse.get("conservation_legale"):
         lignes.append(reponse["conservation_legale"][:1].upper() + reponse["conservation_legale"][1:])
     return lignes
+
+
+def dernier_reglage(maj_le: str | None, maj_par: str | None) -> tuple[str, str]:
+    """(valeur, aide) de la carte « Dernier réglage ». Sans réglage de la banque, l'API renvoie null :
+    ce sont alors les seuils par défaut, publiés avec le modèle (M5-05)."""
+    if not maj_le:
+        return "Par défaut", "seuils publiés avec le modèle"
+    jour, _, heure = date_iso(maj_le).partition(" ")
+    return jour, f"à {heure} par {maj_par or 'inconnu'}"
