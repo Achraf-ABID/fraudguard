@@ -6,7 +6,7 @@ Les champs sont ceux du contrat Avro contracts/transaction.avsc.
 import html
 import time
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 import streamlit as st
 
@@ -41,11 +41,11 @@ with resultat:
         st.stop()
 
     if envoyer:
-        maintenant = datetime.now(ui.PARIS)
+        # Heure saisie = heure locale du porteur, envoyée telle quelle (docs/donnees.md § 5) : pas de conversion
+        moment = datetime.combine(datetime.now(ui.PARIS).date(), quand.replace(second=0, microsecond=0), tzinfo=UTC)
         transaction = {
             "transaction_id": uuid.uuid4().hex, "card_id": card_id.strip(),
-            "event_time": int(maintenant.replace(hour=quand.hour, minute=quand.minute, second=0,
-                                                 microsecond=0).timestamp() * 1000),
+            "event_time": int(moment.timestamp() * 1000),
             "amount": float(montant), "category": categorie, "merchant": commercant,
             "merch_lat": 48.62, "merch_long": 2.44, "distance_km": float(distance), "city_pop": int(city_pop),
             "schema_version": 1,

@@ -32,14 +32,19 @@ def pourcentage(valeur: float | None, decimales: int = 1) -> str:
 
 
 def date_ms(ms: int | None) -> str:
-    """event_time (millisecondes UTC) → « 30/11/2026 14:05 » heure de Paris."""
+    """event_time (ms) → « 30/11/2026 23:05 », SANS conversion de fuseau.
+
+    Convention de l'équipe (docs/donnees.md § 5) : event_time porte l'heure LOCALE du porteur, rangée telle
+    quelle dans un horodatage « UTC ». La convertir en heure de Paris décalerait les paiements de nuit.
+    Les vrais instants (création d'alerte, audit…) passent par date_iso, eux convertis en heure de Paris.
+    """
     if ms is None:
         return "—"
-    return datetime.fromtimestamp(ms / 1000, UTC).astimezone(PARIS).strftime("%d/%m/%Y %H:%M")
+    return datetime.fromtimestamp(ms / 1000, UTC).strftime("%d/%m/%Y %H:%M")
 
 
 def date_iso(texte: str | None) -> str:
-    """Date ISO de l'API (« 2026-11-30T14:05:00Z ») → heure de Paris lisible."""
+    """Vrai instant de l'API (« 2026-11-30T14:05:00Z » : création, traitement, audit) → heure de Paris."""
     if not texte:
         return "—"
     dt = datetime.fromisoformat(texte)
@@ -120,3 +125,10 @@ def effets_effacement(reponse: dict) -> list[str]:
     if reponse.get("conservation_legale"):
         lignes.append(reponse["conservation_legale"][:1].upper() + reponse["conservation_legale"][1:])
     return lignes
+
+
+def est_conforme(decision: str, attendu: str | None) -> bool:
+    """Décision conforme au scénario de M5-06 : « alerte » = 3ds ou refuser, « accepter » = accepter."""
+    if attendu is None:
+        return True
+    return (decision != "accepter") == (attendu == "alerte")
