@@ -1,0 +1,38 @@
+<!-- Partie M4 · Marwa · site web, alertes et analytique. Modifier librement ; règles dans presentation/README.md. -->
+
+<section class="slide m4" id="m4-role" data-kind="main">
+<p class="sur">Partie M4 · Site web, alertes et analytique · Marwa</p>
+<h2>Montrer les décisions aux analystes</h2>
+<p class="chapeau">Un site Streamlit qui ne parle qu’à l’API : c’est l’API qui décide ce que chaque rôle voit.</p>
+<div class="cartes m4">
+<div class="carte anim d1"><p>M4-02</p><h3>Site Streamlit</h3><p>Connexion Keycloak (code + PKCE), déconnexion après 15 minutes sans action, bandeau « données fictives ».</p></div>
+<div class="carte anim d1"><p>M4-03 · M4-05 à M4-12</p><h3>10 pages</h3><p>Accueil, alertes, clients, réseau, tests, import, réglages, audit, RGPD : toutes branchées sur l’API.</p></div>
+<div class="carte anim d2"><p>M4-01 · M4-04</p><h3>Alertes</h3><p>Contrat JSON Schema ; une alerte MongoDB par paiement en 3-D Secure ou refusé, sans doublon.</p></div>
+<div class="carte anim d2"><p>M4-11</p><h3>Superset</h3><p>9 indicateurs : paiements, taux de fraude, coût, latence p95, décisions, précision et rappel du modèle.</p></div>
+<div class="carte anim d3"><p>RGPD, avec M2</p><h3>Dossier RGPD</h3><p>Registre des traitements, mesures de protection, droits des personnes, analyse d’impact.</p></div>
+<div class="carte anim d3"><p>M4-16</p><h3>Version de secours</h3><p>Le site en mode démo, pages 1 à 4, sur Streamlit Community Cloud si la plateforme ne répond pas.</p></div>
+</div>
+<aside>Ma partie est ce que voient les analystes. Le site Streamlit se connecte par Keycloak et se déconnecte seul après 15 minutes. Il ne fait jamais de masquage lui-même : il affiche ce que l’API lui renvoie. Le service des alertes lit les décisions dans Kafka et crée une alerte dans MongoDB pour chaque paiement en 3-D Secure ou refusé, selon un contrat JSON Schema. Superset présente 9 indicateurs à partir de l’entrepôt de Manel. J’ai aussi rédigé le dossier RGPD avec Achraf, et préparé une version de secours en ligne pour la soutenance.</aside>
+</section>
+
+<section class="slide m4" id="m4-pages" data-kind="main">
+<p class="sur">Partie M4 · Site web, alertes et analytique · Marwa</p>
+<h2>10 pages, chacune réservée à un rôle</h2>
+<p class="chapeau">Le menu n’affiche que les pages autorisées ; chaque page revérifie le rôle, et l’API aussi. Palette pastel, police Plus Jakarta Sans.</p>
+<div style="margin-top:32px" class="anim d1">
+<table>
+<tr><th style="width:26%">Page</th><th style="width:32%">Rôle minimum</th><th>Appel à l’API</th></tr>
+<tr><td class="fort">Accueil</td><td>tous, admin compris</td><td>GET /stats/today</td></tr>
+<tr><td class="fort">Alertes</td><td>testeur ; traiter : analyste</td><td>/alerts, /cards/{id}/block</td></tr>
+<tr><td class="fort">Clients</td><td>testeur ; motif pour l’analyste</td><td>/clients, /cards/{id}/profile</td></tr>
+<tr><td class="fort">Réseau</td><td>testeur</td><td>GET /graph/{id}</td></tr>
+<tr><td class="fort">Tester un paiement</td><td>testeur</td><td>POST /score</td></tr>
+<tr><td class="fort">Scénarios</td><td>testeur</td><td>POST /score</td></tr>
+<tr><td class="fort">Importer un fichier</td><td>testeur</td><td>POST /upload</td></tr>
+<tr><td class="fort">Réglages des seuils</td><td>superviseur</td><td>/config/thresholds (simulation d’abord)</td></tr>
+<tr><td class="fort">Journal d’audit</td><td>superviseur</td><td>GET /audit</td></tr>
+<tr><td class="fort">RGPD</td><td>superviseur</td><td>/rgpd/{id}/export, /rgpd/{id}/erase</td></tr>
+</table>
+</div>
+<aside>Le site a 10 pages. Chacune a un rôle minimum : le testeur peut tester le modèle, lire les alertes et importer un fichier ; l’analyste traite les alertes et bloque une carte ; le superviseur règle les seuils, lit l’audit et traite les demandes RGPD. Le menu cache les pages interdites, la page revérifie, et l’API refuse de toute façon. Chaque page correspond à un appel de l’API décrit dans le contrat d’Achraf.</aside>
+</section>

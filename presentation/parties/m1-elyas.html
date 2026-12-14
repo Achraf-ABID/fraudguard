@@ -1,0 +1,52 @@
+<!-- Partie M1 · Elyas · ingestion et base clients. Modifier librement ; règles dans presentation/README.md. -->
+
+<section class="slide m1" id="m1-role" data-kind="main">
+<p class="sur">Partie M1 · Ingestion et base clients · Elyas</p>
+<h2>Faire entrer les paiements, sans identité</h2>
+<p class="chapeau">Le simulateur rejoue Sparkov dans Kafka comme un flux réel ; la base clients garde les identités, chiffrées.</p>
+<div class="cartes m1">
+<div class="carte anim d1"><p>M1-04</p><h3>Simulateur Sparkov → Kafka</h3><p>Carte cachée par HMAC-SHA256, identité et is_fraud retirés ; message Avro avec card_id comme clé.</p></div>
+<div class="carte anim d1"><p>Sprint 0</p><h3>Contrat Avro</h3><p>12 champs, enregistrés dans le Schema Registry : un message hors contrat est refusé.</p></div>
+<div class="carte anim d2"><p>M1-05</p><h3>Base clients PostgreSQL</h3><p>5 tables ; identité chiffrée avec pgcrypto ; environ 1 000 clients fictifs, une fiche par carte.</p></div>
+<div class="carte anim d2"><p>M1-06</p><h3>Validation des CSV</h3><p>Colonnes, dates, montants, cartes ; 100 000 lignes au plus ; chaque erreur donne sa ligne et sa colonne.</p></div>
+<div class="carte anim d3"><p>M1-07</p><h3>Debezium</h3><p>Une carte bloquée dans PostgreSQL arrive dans Redis en quelques secondes : /score refuse aussitôt.</p></div>
+<div class="carte anim d3"><p>M3-01</p><h3>Data Lake, couche raw</h3><p>Les CSV Sparkov déposés tels quels dans S3, avec un manifeste et une vérification.</p></div>
+</div>
+<aside>Ma partie fait entrer les paiements dans la plateforme. Le simulateur rejoue le fichier Sparkov dans Kafka comme s’il arrivait en direct ; avant l’envoi, la carte est remplacée par un HMAC, et le nom, l’adresse ou la fraude sont retirés. Le contrat Avro fixe les 12 champs, et le Schema Registry refuse tout message qui ne le respecte pas. La base clients garde les identités, chiffrées. J’ai aussi écrit la validation des fichiers importés, le branchement Debezium qui bloque une carte en quelques secondes, et le dépôt des données brutes dans S3.</aside>
+</section>
+
+<section class="slide m1" id="m1-flux" data-kind="main">
+<p class="sur">Partie M1 · Ingestion et base clients · Elyas</p>
+<h2>Le chemin d’un paiement, et la charge tenue</h2>
+<p class="chapeau">Deux flux : les paiements vers l’API, et le blocage d’une carte vers Redis.</p>
+<div class="chaine">
+<svg width="1664" height="230" viewBox="0 0 1664 230" aria-hidden="true">
+<defs><marker id="pg1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7D8896"/></marker></defs>
+<g fill="none" stroke="#7D8896" stroke-width="3">
+<path d="M290 45H341" marker-end="url(#pg1)"/><path d="M633 45H684" marker-end="url(#pg1)"/><path d="M976 45H1027" marker-end="url(#pg1)"/>
+<path d="M290 185H341" marker-end="url(#pg1)"/><path d="M633 185H684" marker-end="url(#pg1)"/><path d="M976 185H1027" marker-end="url(#pg1)"/><path d="M1319 185H1370" marker-end="url(#pg1)"/>
+</g>
+</svg>
+<div class="bx m1" style="left:0;top:0"><b>Fichier Sparkov</b><small>fraudTest.csv</small></div>
+<div class="bx m1" style="left:343px;top:0"><b>Simulateur<i>M1</i></b><small>HMAC, sans identité</small></div>
+<div class="bx m1" style="left:686px;top:0"><b>Kafka<i>M1</i></b><small>transactions, 6 partitions</small></div>
+<div class="bx m2" style="left:1029px;top:0"><b>API /score<i>M2</i></b><small>décision</small></div>
+<div class="bx m1" style="left:0;top:140px"><b>Base clients<i>M1</i></b><small>carte bloquée</small></div>
+<div class="bx m1" style="left:343px;top:140px"><b>Debezium<i>M1</i></b><small>lit le journal PostgreSQL</small></div>
+<div class="bx m1" style="left:686px;top:140px"><b>Kafka<i>M1</i></b><small>oltp.banque.cartes</small></div>
+<div class="bx m2" style="left:1029px;top:140px"><b>Redis<i>M2</i></b><small>statut de la carte</small></div>
+<div class="bx m2" style="left:1372px;top:140px"><b>/score<i>M2</i></b><small>refuse aussitôt</small></div>
+</div>
+<div class="deux">
+<div style="width:1000px" class="anim d1">
+<table>
+<tr><th style="width:50%">Test de charge Locust (M1-08)</th><th class="nb" style="width:16%">Débit</th><th class="nb" style="width:16%">p95</th><th>Verdict</th></tr>
+<tr><td>API en mémoire, 1 processus</td><td class="nb">373 /s</td><td class="nb">170 ms</td><td>échec (débit)</td></tr>
+<tr><td>API en mémoire, 2 processus</td><td class="nb fort">548 /s</td><td class="nb fort">150 ms</td><td class="fort">OK</td></tr>
+<tr><td>API et Redis, 2 processus</td><td class="nb">361 /s</td><td class="nb">250 ms</td><td>échec</td></tr>
+</table>
+</div>
+<div class="encart anim d2" style="width:616px;border-left-color:var(--c)"><h4 style="color:var(--c)">À retenir</h4><p>Critère : 500 paiements/s, p95 sous 200 ms. Mesuré sur une machine de 2 processeurs où tournaient aussi Locust et Redis : la mesure finale se fera sur le déploiement.</p></div>
+</div>
+<aside>En haut, un paiement : le simulateur le prend dans fraudTest, cache la carte, retire l’identité et l’envoie dans le topic transactions, réparti sur 6 partitions par carte. En bas, le blocage : quand un analyste bloque une carte dans la base clients, Debezium lit le changement, le publie dans Kafka, et la fiche de la carte est mise à jour dans Redis : /score refuse ses paiements quelques secondes plus tard. Le test de charge vise 500 paiements par seconde avec un p95 sous 200 ms. Sur une machine de développement à 2 processeurs, l’API en mémoire tient 548 paiements par seconde à 150 ms ; avec Redis sur la même machine, elle sature. La mesure qui compte se fera sur le serveur de déploiement.</aside>
+</section>
