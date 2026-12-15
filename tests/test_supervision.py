@@ -28,7 +28,7 @@ client = TestClient(app)
 @pytest.fixture(autouse=True)
 def cle_de_test(monkeypatch):
     monkeypatch.setattr(auth, "_signing_key", lambda token: KEY.public_key())
-    monkeypatch.setattr(app.state, "cartes", EtatCartesMemoire())
+    app.state.cartes = EtatCartesMemoire()  # comme tests/test_api_score.py
 
 
 def jeton(role: str) -> str:
