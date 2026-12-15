@@ -90,8 +90,8 @@ def _fusion(base: dict, sup: dict) -> dict:
         k: v for k, v in base.items() if k not in sup}
 
 
-def test_profil_petit_serveur_tient_dans_oracle_always_free():
-    """2 OCPU / 12 Go : la somme des CPU demandés doit laisser de la place à k3s, sinon des pods restent Pending."""
+def test_profil_petit_serveur_tient_dans_un_serveur_2_coeurs():
+    """2 cœurs / 12 Go : la somme des CPU demandés doit laisser de la place à k3s, sinon des pods restent Pending."""
     base = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
     petit = _fusion(base, yaml.safe_load((CHART / "values-petit-serveur.yaml").read_text(encoding="utf-8")))
     pods = [(petit["api"]["ressources"], petit["api"]["replicas"]), (petit["app"]["ressources"], petit["app"]["replicas"])]
@@ -100,6 +100,8 @@ def test_profil_petit_serveur_tient_dans_oracle_always_free():
                                                    "keycloak")]
     if petit["neo4j"]["actif"]:
         pods.append((petit["neo4j"]["ressources"], 1))
+    if petit["supervision"]["actif"]:  # Prometheus + Grafana (M2-14)
+        pods += [(petit["supervision"][n]["ressources"], 1) for n in ("prometheus", "grafana")]
     cpu = sum(_cpu(r["requests"]["cpu"]) * n for r, n in pods)
     memoire_max = sum(_memoire(r["limits"]["memory"]) * n for r, n in pods)
     assert cpu <= 1.7, f"{cpu:.2f} cœur demandé"

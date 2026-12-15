@@ -2,6 +2,7 @@
 #  - Pull request : construit les deux images (sans les publier), les démarre, vérifie le chart.
 #  - Push sur main : publie les images sur ghcr.io, puis déploie si le cluster est configuré
 #    (secret KUBECONFIG + variable FRAUDGUARD_DOMAINE ; guide : deploy/k8s/README.md).
+#    Sans eux : avertissement sur un push, échec si lancé à la main (Run workflow).
 name: deploiement
 
 on:
@@ -113,8 +114,14 @@ jobs:
         id: pret
         run: |
           if [ -z "$KUBECONFIG_CONTENU" ] || [ -z "$DOMAINE" ]; then
-            echo "Pas de secret KUBECONFIG ou de variable FRAUDGUARD_DOMAINE : déploiement ignoré (deploy/k8s/README.md)."
+            manque=""
+            [ -z "$KUBECONFIG_CONTENU" ] && manque="secret KUBECONFIG"
+            [ -z "$DOMAINE" ] && manque="${manque:+$manque et }variable FRAUDGUARD_DOMAINE"
+            # Visible dans le résumé du run : un déploiement sauté ne doit plus passer pour un succès silencieux
+            echo "::warning::Déploiement ignoré : $manque absent(e) des réglages Actions du dépôt (deploy/k8s/README.md)."
             echo "ok=false" >> "$GITHUB_OUTPUT"
+            # Lancé à la main, l'utilisateur veut déployer : échec explicite plutôt qu'un faux succès
+            [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && exit 1
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
@@ -154,6 +161,13 @@ jobs:
           cp oltp/schema.sql 01-schema.sql
           kubectl -n fraudguard create configmap fraudguard-init-postgres --from-file=00-keycloak.sql \
             --from-file=01-schema.sql --dry-run=client -o yaml | kubectl apply -f -
+          # Supervision (M2-14) : source de données et tableaux Grafana de deploy/grafana/
+          kubectl -n fraudguard create configmap fraudguard-grafana \
+            --from-file=source-prometheus.yml=deploy/grafana/provisioning/datasources/prometheus.yml \
+            --from-file=fournisseur-tableaux.yml=deploy/grafana/provisioning/dashboards/fraudguard.yml \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n fraudguard create configmap fraudguard-grafana-tableaux --from-file=deploy/grafana/tableaux/ \
+            --dry-run=client -o yaml | kubectl apply -f -
       - name: helm upgrade
         if: steps.pret.outputs.ok == 'true'
         run: |
@@ -170,7 +184,13 @@ jobs:
         if: steps.pret.outputs.ok == 'true'
         run: |
           for i in $(seq 1 30); do
-            curl -fsS "https://api.$DOMAINE/health" && exit 0
+            if curl -fsS "https://api.$DOMAINE/health"; then
+              # /metrics ne doit jamais répondre depuis Internet (docs/api.md § 19)
+              code=$(curl -s -o /dev/null -w '%{http_code}' "https://api.$DOMAINE/metrics")
+              [ "$code" = "404" ] || { echo "::error::/metrics répond $code depuis Internet"; exit 1; }
+              curl -fsS "https://grafana.$DOMAINE/api/health" || echo "::warning::Grafana ne répond pas encore"
+              exit 0
+            fi
             sleep 10
           done
           kubectl -n fraudguard get pods

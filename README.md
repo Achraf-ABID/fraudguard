@@ -30,8 +30,8 @@ Une transaction est rejouée par le simulateur dans Kafka, scorée par l'API (`/
 | `quality/` | Contrôles Great Expectations |
 | `features/` | Calcul des features (Redis, Gold) |
 | `ml/` | EDA, entraînement, MLflow |
-| `dashboards/` | Superset, Grafana |
-| `deploy/` | docker compose, Kubernetes, Helm |
+| `dashboards/` | Superset (tableaux métier) |
+| `deploy/` | docker compose, Kubernetes, Helm, supervision Prometheus + Grafana (`deploy/grafana/`) |
 | `tests/` | Tests automatisés |
 | `docs/` | Contrats d'API, décisions techniques, RGPD (`docs/rgpd/`) |
 

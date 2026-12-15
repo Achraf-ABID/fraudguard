@@ -1,6 +1,9 @@
 # Adresses publiques en HTTPS :  <domaine> -> site · api.<domaine> -> API · auth.<domaine> -> Keycloak
-# MLflow, Kafka et les bases ne sont PAS exposés.
+#                                grafana.<domaine> -> tableaux de supervision (M2-14, si supervision.actif)
+# MLflow, Prometheus, Kafka et les bases ne sont PAS exposés.
 {{- $d := .Values.domaine }}
+{{- $hotes := list $d (printf "api.%s" $d) (printf "auth.%s" $d) }}
+{{- if .Values.supervision.actif }}{{ $hotes = append $hotes (printf "grafana.%s" $d) }}{{ end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -17,7 +20,10 @@ spec:
   ingressClassName: {{ .Values.ingress.className }}
   {{- if .Values.tls.actif }}
   tls:
-    - hosts: [{{ $d | quote }}, {{ printf "api.%s" $d | quote }}, {{ printf "auth.%s" $d | quote }}]
+    - hosts:
+        {{- range $hotes }}
+        - {{ . | quote }}
+        {{- end }}
       secretName: fraudguard-tls
   {{- end }}
   rules:
@@ -39,6 +45,14 @@ spec:
           - path: /
             pathType: Prefix
             backend: { service: { name: keycloak, port: { number: 8080 } } }
+    {{- if .Values.supervision.actif }}
+    - host: {{ printf "grafana.%s" $d | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: grafana, port: { number: 3000 } } }
+    {{- end }}
 {{- if .Values.tls.actif }}
 ---
 # HTTP -> HTTPS
@@ -65,7 +79,7 @@ metadata:
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   rules:
-    {{- range list $d (printf "api.%s" $d) (printf "auth.%s" $d) }}
+    {{- range $hotes }}
     - host: {{ . | quote }}
       http:
         paths:

@@ -1,7 +1,7 @@
 # Mise en ligne (M2-13) : Kubernetes + Helm + HTTPS + déploiement GitHub Actions
 
 Objectif : `https://<domaine>` (site), `https://api.<domaine>` (API), `https://auth.<domaine>` (Keycloak),
-mis à jour **tout seul** à chaque fusion sur `main`.
+`https://grafana.<domaine>` (supervision, M2-14), mis à jour **tout seul** à chaque fusion sur `main`.
 
 | Pièce | Fichier |
 |---|---|
@@ -20,6 +20,8 @@ Le workflow tourne déjà sur chaque pull request : il construit et démarre les
 | `api` (FastAPI, 2 réplicas ; 1 sur le petit serveur) | Deployment | oui : `https://api.<domaine>` |
 | `keycloak` (base PostgreSQL `keycloak`) | Deployment | oui : `https://auth.<domaine>` |
 | consommateurs `score` (M2-04) et `alertes` (M4-04) | Deployment | non |
+| `grafana` (tableaux de `deploy/grafana/`, lecture sans compte) | Deployment | oui : `https://grafana.<domaine>` |
+| `prometheus` (lit `/metrics` de l'API et du consommateur, 7 jours) | Deployment + volume | **non** |
 | PostgreSQL, Redis, MongoDB, Kafka, Schema Registry, MLflow, Neo4j | StatefulSet + volume | **non** (NetworkPolicy : même namespace seulement) |
 
 Pas encore dans le chart (à ajouter par leurs auteurs, sur le même modèle) : Spark Streaming et SeaweedFS (M3),
@@ -29,9 +31,30 @@ Sécurité :
 - nos conteneurs tournent sans droits (uid 10001, `allowPrivilegeEscalation: false`, toutes capacités retirées) ;
 - les secrets ne sont jamais dans le dépôt : ils viennent des secrets GitHub ;
 - HTTPS Let's Encrypt, avec redirection automatique de HTTP vers HTTPS ;
-- l'API lit l'IP réelle dans `X-Forwarded-For`, car elle est derrière Traefik (audit, M2-10).
+- l'API lit l'IP réelle dans `X-Forwarded-For`, car elle est derrière Traefik (audit, M2-10) ;
+- `GET /metrics` répond 404 quand la requête passe par Traefik : seul Prometheus, dans le cluster, le lit.
+  Le workflow le vérifie après chaque déploiement.
 
-## Le serveur : Oracle Cloud « Always Free » (choix de l'équipe)
+## Le serveur utilisé : Azure for Students (VM `fraudguard`, Belgium Central)
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| Région | **Belgium Central** | l'abonnement étudiant n'autorise que quelques régions (*Stratégie → Attributions → Allowed resource deployment regions*) ; France Central et Switzerland North n'ont aucune taille disponible pour ce compte |
+| Taille | **Standard_E2as_v4** (2 vCPU, 16 Go, ≈ 0,14 $/h) | le quota étudiant est à 0 pour la famille EASv5, à 4 pour EASv4 (`az vm list-usage -l belgiumcentral`) |
+| Disponibilité | aucune redondance d'infrastructure | une zone imposée rend les tailles indisponibles |
+| Disque | SSD Standard 64 Go | les images et les volumes ne tiennent pas dans 30 Go |
+| Ports (NSG) | 22, 80, 443, 6443 | `az vm open-port -g fraudguard -n fraudguard --port 80,443,6443 --priority 1010` |
+| Profil Helm | variable `FRAUDGUARD_VALEURS=values-petit-serveur.yaml` | 2 cœurs |
+
+**Arrêt** : l'arrêt automatique n'existe pas en Belgium Central. Après chaque séance : portail → VM → **Arrêter**
+(statut « Arrêtée (désallouée) »). Un `shutdown` depuis Linux ne suffit pas : Azure continue de facturer. Allumée
+en permanence, la VM consomme le crédit étudiant (100 $) en un mois environ. Au redémarrage l'IP publique peut
+changer : mettre alors à jour `FRAUDGUARD_DOMAINE` et le secret `KUBECONFIG` (étape 3).
+
+Ensuite : étapes 1 à 5 ci-dessous, avec l'utilisateur `azureuser` au lieu de `ubuntu` (pas de règle iptables à
+ajouter sur Azure, le NSG suffit). Depuis Cloud Shell, la clé `.pem` se charge avec *Gérer les fichiers → Charger*.
+
+## Autre serveur possible : Oracle Cloud « Always Free »
 
 Depuis le 15 juin 2026, l'offre gratuite d'Oracle donne **2 OCPU et 12 Go** de RAM en ARM (Ampere A1), et non plus
 4 OCPU et 24 Go comme l'indiquent encore beaucoup de tutoriels. Le profil `values-petit-serveur.yaml` est taillé pour
@@ -134,10 +157,15 @@ de passe de démonstration. **Les changer** dans la console `https://auth.<domai
 kubectl -n fraudguard get pods                 # tout en Running / Ready
 kubectl -n fraudguard get certificate          # fraudguard-tls : READY True
 curl https://api.<domaine>/health              # {"statut":"ok", ...}
+curl -o /dev/null -w '%{http_code}' https://api.<domaine>/metrics   # 404 : non exposé
 ```
+
+Supervision : `https://grafana.<domaine>` ouvre directement le tableau « FraudGuard — supervision » (lecture sans
+compte ; pour le modifier, `admin` avec le mot de passe `KEYCLOAK_ADMIN_PASSWORD`). Détails : `deploy/grafana/README.md`.
 
 | Symptôme | Cause probable |
 |---|---|
+| run « déployer » vert mais rien sur le serveur, avertissement *Déploiement ignoré* | secret `KUBECONFIG` absent : il doit être dans *Settings → Secrets and variables → **Actions** → Repository secrets* (pas Codespaces, pas Dependabot) |
 | `ImagePullBackOff` | images encore privées (étape 2) |
 | certificat jamais `READY` | ports 80 et 443 fermés dans le pare-feu du cloud, ou cert-manager non installé |
 | `/health` → `"modele_secours": true` | aucun modèle « champion » dans MLflow (étape 5) |

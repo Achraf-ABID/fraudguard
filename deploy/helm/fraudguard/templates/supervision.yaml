@@ -1,0 +1,260 @@
+{{/* Configuration de Prometheus (ConfigMap + checksum pour redémarrer le pod quand elle change) */}}
+{{- define "fg.prometheusConfig" -}}
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+scrape_configs:
+  - job_name: fraudguard
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [{{ .Release.Namespace | quote }}]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: "true"
+      - source_labels: [__meta_kubernetes_pod_phase]
+        action: keep
+        regex: Running
+      - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        action: replace
+        regex: '([^:]+)(?::\d+)?;(\d+)'
+        replacement: '$1:$2'
+        target_label: __address__
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        target_label: job
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: instance
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+{{- end }}
+{{- if .Values.supervision.actif }}
+{{- $s := .Values.supervision }}
+# ---------------------------------------------------------------- Prometheus (M2-14)
+# Lit /metrics de chaque pod annoté prometheus.io/scrape=true dans ce namespace (API, consommateur).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: prometheus
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: prometheus
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: prometheus
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+data:
+  prometheus.yml: |
+    {{- include "fg.prometheusConfig" . | nindent 4 }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prometheus-donnees
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with .Values.stockageClasse }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $s.prometheus.taille }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+    app.kubernetes.io/name: prometheus
+spec:
+  selector:
+    app.kubernetes.io/name: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+    app.kubernetes.io/name: prometheus
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # un seul pod peut écrire dans le volume
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  template:
+    metadata:
+      labels:
+        {{- include "fg.labels" . | nindent 8 }}
+        app.kubernetes.io/name: prometheus
+      annotations:
+        checksum/config: {{ include "fg.prometheusConfig" . | sha256sum }}
+    spec:
+      serviceAccountName: prometheus
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: prometheus
+          image: {{ $s.prometheus.image }}
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time={{ $s.prometheus.retention }}
+          ports:
+            - name: http
+              containerPort: 9090
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          readinessProbe:
+            httpGet: { path: /-/ready, port: http }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: config, mountPath: /etc/prometheus }
+            - { name: donnees, mountPath: /prometheus }
+          resources:
+            {{- toYaml $s.prometheus.ressources | nindent 12 }}
+      volumes:
+        - name: config
+          configMap: { name: prometheus-config }
+        - name: donnees
+          persistentVolumeClaim: { claimName: prometheus-donnees }
+---
+# ---------------------------------------------------------------- Grafana (M2-14)
+# Source de données et tableaux : deploy/grafana/, mis en ConfigMap par le workflow de déploiement.
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+    app.kubernetes.io/name: grafana
+spec:
+  selector:
+    app.kubernetes.io/name: grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  labels:
+    {{- include "fg.labels" . | nindent 4 }}
+    app.kubernetes.io/name: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  template:
+    metadata:
+      labels:
+        {{- include "fg.labels" . | nindent 8 }}
+        app.kubernetes.io/name: grafana
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        fsGroup: 472
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: grafana
+          image: {{ $s.grafana.image }}
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: GF_SERVER_ROOT_URL
+              value: {{ printf "%s://grafana.%s/" (ternary "https" "http" .Values.tls.actif) .Values.domaine | quote }}
+            - name: GF_SECURITY_ADMIN_USER
+              value: admin
+            # même mot de passe que l'administrateur Keycloak : un seul secret à gérer pour la plateforme
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: KEYCLOAK_ADMIN_PASSWORD
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: {{ $s.grafana.lectureSansCompte | quote }}
+            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
+              value: Viewer
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            - name: GF_ANALYTICS_REPORTING_ENABLED
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_UPDATES
+              value: "false"
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: /var/lib/grafana/dashboards/fraudguard.json
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: sources, mountPath: /etc/grafana/provisioning/datasources }
+            - { name: fournisseurs, mountPath: /etc/grafana/provisioning/dashboards }
+            - { name: tableaux, mountPath: /var/lib/grafana/dashboards }
+            - { name: etat, mountPath: /var/lib/grafana }
+          resources:
+            {{- toYaml $s.grafana.ressources | nindent 12 }}
+      volumes:
+        - name: sources
+          configMap:
+            name: fraudguard-grafana
+            items: [{ key: source-prometheus.yml, path: prometheus.yml }]
+        - name: fournisseurs
+          configMap:
+            name: fraudguard-grafana
+            items: [{ key: fournisseur-tableaux.yml, path: fraudguard.yml }]
+        - name: tableaux
+          configMap: { name: fraudguard-grafana-tableaux }
+        - name: etat
+          emptyDir: {}   # tout vient des fichiers du dépôt : rien à garder entre deux redémarrages
+{{- end }}

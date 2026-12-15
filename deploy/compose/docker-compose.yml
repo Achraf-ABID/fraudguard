@@ -170,9 +170,44 @@ services:
       - streaming/bronze.py
     restart: unless-stopped
 
+  # 9. Supervision (M2-14) : Prometheus + Grafana. Ne démarrent qu'avec --profile supervision
+  #    Grafana : http://localhost:3000 (lecture sans compte ; admin / GRAFANA_ADMIN_PASSWORD pour modifier)
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: fg-prometheus
+    profiles: ["supervision"]
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # l'API et le consommateur tournent sur la machine
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ../grafana/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: fg-grafana
+    profiles: ["supervision"]
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/fraudguard.json
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/tableaux:/var/lib/grafana/dashboards:ro
+
 volumes:
   pgdata:
   s3data:
   mongodata:
   redisdata:
   mlflowdata:
+  promdata:

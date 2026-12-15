@@ -1,6 +1,6 @@
 # =====================================================================
-#  Profil « petit serveur » : Oracle Cloud Always Free, VM ARM Ampere A1
-#  2 OCPU et 12 Go (limite gratuite depuis le 15/06/2026 ; avant : 4 OCPU / 24 Go).
+#  Profil « petit serveur » : 2 cœurs et 12 à 16 Go. Utilisé sur Azure for Students
+#  (Standard_E2as_v4, 2 vCPU / 16 Go) ; convient aussi à Oracle Always Free (2 OCPU / 12 Go).
 #  Activé par la variable GitHub FRAUDGUARD_VALEURS=values-petit-serveur.yaml.
 #  Budget (vérifié par tests/test_deploiement.py) : CPU demandé ≤ 1,7 cœur (k3s et le
 #  système gardent le reste), mémoire maximale ≤ 9 Go sur 12.
@@ -44,3 +44,9 @@ neo4j:
 keycloak:
   heap: 512m
   ressources: { requests: { cpu: 200m, memory: 640Mi }, limits: { memory: 1Gi } }
+supervision:
+  prometheus:
+    retention: 3d
+    ressources: { requests: { cpu: 25m, memory: 128Mi }, limits: { memory: 384Mi } }
+  grafana:
+    ressources: { requests: { cpu: 25m, memory: 96Mi }, limits: { memory: 256Mi } }

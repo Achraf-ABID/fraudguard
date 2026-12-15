@@ -1,4 +1,4 @@
-"""API FraudGuard : /health, /score (M2-04) et endpoints clients, indicateurs, import (M2-08).
+"""API FraudGuard : /health, /score (M2-04), endpoints clients, indicateurs, import (M2-08), /metrics (M2-14).
 
 Lancer en local (depuis la racine du dépôt) :
     uvicorn api.main:app --reload --port 8000
@@ -19,7 +19,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 
-from api import erreurs
+from api import erreurs, metriques
 from api.auth import User, require_role
 from api.cartes import EtatCartesMemoire, EtatIndisponible
 from api.decision import decider, seuils_par_defaut
@@ -61,6 +61,7 @@ def brancher_modele(app: FastAPI) -> None:
     """Modèle de M5 depuis MLflow ou un fichier, règles en secours (api/modele_service.py, M2-07)."""
     app.state.modele, app.state.modele_etat = charger_modele()
     app.state.seuils = seuils_par_defaut(app.state.modele)  # réglage de M5-05 publié avec le modèle
+    metriques.modele_servi(app.state.modele.version, app.state.modele_etat)
 
 
 @asynccontextmanager
@@ -77,6 +78,7 @@ app = FastAPI(
     lifespan=cycle_de_vie,
 )
 erreurs.installer(app)
+metriques.installer(app)  # GET /metrics, latence et débit pour Grafana (M2-14)
 app.include_router(router_clients)
 app.include_router(router_operations)
 app.include_router(router_rgpd)
@@ -86,6 +88,7 @@ app.state.cartes = EtatCartesMemoire()
 app.state.modele = ModeleRegles()
 app.state.modele_etat = {"source": "regles", "secours": False, "erreur": None}
 app.state.seuils = seuils_par_defaut()
+metriques.modele_servi(app.state.modele.version, app.state.modele_etat)
 app.state.clients = ClientsMemoire()
 app.state.audit = AuditMemoire()
 app.state.decisions = DecisionsMemoire()
@@ -128,5 +131,6 @@ def score(tx: Transaction, user: Testeur) -> dict:
         raise HTTPException(503, "État des cartes indisponible : réessayez") from exc
     except ValueError as exc:  # card_id impossible à ranger dans Redis (ex. contient « : »)
         raise HTTPException(422, str(exc)) from exc
+    metriques.decision_rendue("api", decision)
     journaliser(decision, tx, user.tenant_id)
     return decision

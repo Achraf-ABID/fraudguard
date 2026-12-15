@@ -33,6 +33,9 @@ spec:
         app.kubernetes.io/name: api
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        # GET /metrics lu par Prometheus (M2-14) directement sur le pod, jamais par l'ingress
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
     spec:
       enableServiceLinks: false
       containers:
@@ -74,6 +77,11 @@ spec:
       labels:
         {{- include "fg.labels" $ | nindent 8 }}
         app.kubernetes.io/name: consommateur-{{ $nom | lower }}
+      {{- with $c.metriques }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ . | quote }}
+      {{- end }}
     spec:
       enableServiceLinks: false
       containers:
@@ -83,6 +91,13 @@ spec:
           command:
             {{- toYaml $c.commande | nindent 12 }}
           {{- include "fg.envPython" $ | nindent 10 }}
+          {{- with $c.metriques }}
+            - name: METRIQUES_PORT
+              value: {{ . | quote }}
+          ports:
+            - name: metriques
+              containerPort: {{ . }}
+          {{- end }}
           {{- include "fg.securiteConteneur" $ | nindent 10 }}
           resources:
             {{- toYaml $c.ressources | nindent 12 }}
