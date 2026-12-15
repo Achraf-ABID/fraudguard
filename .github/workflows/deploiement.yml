@@ -186,9 +186,10 @@ jobs:
           # manifestes appliqués, on supprime ces pods-là ; le StatefulSet les recrée avec la nouvelle version.
           sleep 45
           for sts in $(kubectl -n fraudguard get statefulsets -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.currentRevision}{" "}{.status.updateRevision}{"\n"}{end}' | awk '$2 != $3 {print $1}'); do
-            raison=$(kubectl -n fraudguard get pod "$sts-0" -o jsonpath='{.status.containerStatuses[0].state.waiting.reason}' 2>/dev/null || true)
-            if [ -n "$raison" ] && [ "$raison" != "ContainerCreating" ] && [ "$raison" != "PodInitializing" ]; then
-              echo "::notice::$sts-0 bloqué ($raison) sur l'ancienne version : recréé avec la nouvelle"
+            # pas prêt ET déjà redémarré : il plante (CrashLoopBackOff, OOMKilled, Error…), il ne démarre pas
+            etat=$(kubectl -n fraudguard get pod "$sts-0" -o jsonpath='{.status.containerStatuses[0].ready} {.status.containerStatuses[0].restartCount}' 2>/dev/null || true)
+            if [ "${etat%% *}" = "false" ] && [ "${etat##* }" -gt 0 ] 2>/dev/null; then
+              echo "::notice::$sts-0 plante sur l'ancienne version ($etat) : recréé avec la nouvelle"
               kubectl -n fraudguard delete pod "$sts-0" --wait=false || true
             fi
           done
