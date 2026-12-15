@@ -169,4 +169,8 @@ compte ; pour le modifier, `admin` avec le mot de passe `KEYCLOAK_ADMIN_PASSWORD
 | `ImagePullBackOff` | images encore privées (étape 2) |
 | certificat jamais `READY` | ports 80 et 443 fermés dans le pare-feu du cloud, ou cert-manager non installé |
 | `/health` → `"modele_secours": true` | aucun modèle « champion » dans MLflow (étape 5) |
+| `neo4j-0` en `CrashLoopBackOff`, journal *Unrecognized setting … PASSWORD* | une variable `NEO4J_*` inconnue passée au conteneur : l'image la lit comme un réglage (le chart utilise `FG_MOT_DE_PASSE_NEO4J`) |
+| `mlflow-0` `OOMKilled` | processus « jobs » GenAI de MLflow 3 : `MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false` (déjà dans le chart) |
+| correction déployée mais le pod d'un StatefulSet garde l'ancienne version | Kubernetes ne remplace pas un pod de StatefulSet qui plante ; le workflow le supprime lui-même (étape « helm upgrade ») |
+| `helm upgrade` échoue | lire l'étape « Diagnostic » du run : pods, événements et journaux des pods en échec, sans secret |
 | connexion refusée par Keycloak (`redirect_uri`) | variable `FRAUDGUARD_DOMAINE` différente de l'adresse du site |
