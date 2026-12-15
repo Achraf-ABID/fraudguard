@@ -179,7 +179,20 @@ jobs:
             --set tls.email="${{ vars.LETSENCRYPT_EMAIL }}" \
             --set images.python.depot="ghcr.io/$proprietaire/fraudguard-python" --set images.python.tag="${{ github.sha }}" \
             --set images.app.depot="ghcr.io/$proprietaire/fraudguard-app" --set images.app.tag="${{ github.sha }}" \
-            --wait --timeout 20m
+            --wait --timeout 20m &
+          helm_pid=$!
+          # Kubernetes ne remplace jamais tout seul le pod d'un StatefulSet qui plante en boucle avec l'ancienne
+          # version (doc « Forced rollback ») : une correction resterait sans effet. Une fois les nouveaux
+          # manifestes appliqués, on supprime ces pods-là ; le StatefulSet les recrée avec la nouvelle version.
+          sleep 45
+          for sts in $(kubectl -n fraudguard get statefulsets -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.currentRevision}{" "}{.status.updateRevision}{"\n"}{end}' | awk '$2 != $3 {print $1}'); do
+            raison=$(kubectl -n fraudguard get pod "$sts-0" -o jsonpath='{.status.containerStatuses[0].state.waiting.reason}' 2>/dev/null || true)
+            if [ -n "$raison" ] && [ "$raison" != "ContainerCreating" ] && [ "$raison" != "PodInitializing" ]; then
+              echo "::notice::$sts-0 bloqué ($raison) sur l'ancienne version : recréé avec la nouvelle"
+              kubectl -n fraudguard delete pod "$sts-0" --wait=false || true
+            fi
+          done
+          wait "$helm_pid"
       - name: Vérification en ligne
         if: steps.pret.outputs.ok == 'true'
         run: |
@@ -202,7 +215,8 @@ jobs:
         run: |
           kubectl -n fraudguard get pods -o wide || true
           kubectl -n fraudguard get events --sort-by=.lastTimestamp | tail -30 || true
-          for pod in $(kubectl -n fraudguard get pods -o jsonpath='{range .items[*]}{.metadata.name}{" "}{range .status.containerStatuses[*]}{.ready}{end}{"\n"}{end}' | awk '$2 != "true" {print $1}'); do
+          # pods pas prêts ou qui ont redémarré
+          for pod in $(kubectl -n fraudguard get pods --no-headers | awk '{split($2, n, "/"); if (n[1] != n[2] || $4 + 0 > 0) print $1}'); do
             echo "::group::$pod"
             kubectl -n fraudguard describe pod "$pod" | sed -n '/^State:/,/^Ready:/p;/^    State:/,/^    Ready:/p;/^Events:/,$p' || true
             echo "--- journal"; kubectl -n fraudguard logs "$pod" --tail=40 --all-containers || true
