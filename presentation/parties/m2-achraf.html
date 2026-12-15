@@ -1,0 +1,41 @@
+<!-- Partie M2 · Achraf · API, sécurité et plateforme. Modifier librement ; règles dans presentation/README.md. -->
+
+<section class="slide m2" id="m2-role" data-kind="main">
+<p class="sur">Partie M2 · API, sécurité et plateforme · Achraf</p>
+<h2>Décider en temps réel, et protéger les données</h2>
+<p class="chapeau">L’API FastAPI note chaque paiement avec le modèle de M5 et applique les règles de sécurité : rôles, masquage, audit, RGPD.</p>
+<div class="cartes m2">
+<div class="carte anim d1"><p>M2-04 · M2-07</p><h3>/score</h3><p>Modèle MLflow « champion », 3 raisons SHAP ; règles en secours si le modèle ne se charge pas.</p></div>
+<div class="carte anim d1"><p>M2-03 · M2-05</p><h3>Redis</h3><p>État des cartes et features en ligne ; lecture en 1,3 ms (p50) et 2,0 ms (p95).</p></div>
+<div class="carte anim d2"><p>M2-02</p><h3>Contrat d’API</h3><p>19 endpoints décrits avant le code : rôles, masquage, audit, erreurs.</p></div>
+<div class="carte anim d2"><p>M2-06</p><h3>Keycloak</h3><p>4 rôles : testeur, analyste, superviseur, admin ; la banque vient du jeton, jamais d’un paramètre.</p></div>
+<div class="carte anim d3"><p>M2-09 · M2-10 · M2-11</p><h3>Masquage, audit, RGPD</h3><p>Chaque consultation tracée ; export complet ; effacement qui rend les données anonymes.</p></div>
+<div class="carte anim d3"><p>M2-13</p><h3>Déploiement</h3><p>Images Docker, chart Helm, k3s, HTTPS ; profil pour Oracle Always Free (2 OCPU, 12 Go).</p></div>
+</div>
+<aside>Ma partie est le centre de la plateforme. L’API reçoit chaque paiement, lit l’historique de la carte dans Redis, applique le modèle de Karim chargé depuis MLflow et renvoie la décision avec 3 raisons ; si le modèle ne se charge pas, des règles prennent le relais. Le contrat de l’API a été écrit avant le code, pour que le site et la data science s’y branchent. Côté sécurité : Keycloak et 4 rôles, masquage des données selon le rôle, audit de chaque consultation, et les droits RGPD d’accès et d’effacement. Enfin, le déploiement : images Docker, chart Helm pour k3s, HTTPS, et un profil pour le serveur gratuit d’Oracle.</aside>
+</section>
+
+<section class="slide m2" id="m2-masquage" data-kind="main">
+<p class="sur">Partie M2 · API, sécurité et plateforme · Achraf</p>
+<h2>Qui voit quoi : le masquage selon le rôle</h2>
+<p class="chapeau">Fait par l’API, jamais par le site : une donnée non autorisée ne quitte pas le serveur.</p>
+<div class="deux">
+<div style="width:1000px" class="anim d1">
+<table class="masque">
+<tr><th>Champ</th><th>testeur</th><th>analyste</th><th>superviseur</th><th>admin</th></tr>
+<tr><td>nom, prénom</td><td>J. D***</td><td>J. D***</td><td>complet</td><td class="refuse">refusé</td></tr>
+<tr><td>adresse</td><td>masquée</td><td>ville</td><td>complète</td><td class="refuse">refusé</td></tr>
+<tr><td>date de naissance</td><td>tranche d’âge</td><td>âge</td><td>complète</td><td class="refuse">refusé</td></tr>
+<tr><td>métier</td><td>masqué</td><td>masqué</td><td>visible</td><td class="refuse">refusé</td></tr>
+<tr><td>numéro de carte</td><td>**** 1234</td><td>**** 1234</td><td>**** 1234</td><td class="refuse">refusé</td></tr>
+<tr><td>transactions, alertes</td><td>visibles</td><td>visibles</td><td>visibles</td><td class="refuse">refusé</td></tr>
+</table>
+</div>
+<div class="col anim d2" style="width:616px">
+<div class="encart" style="border-left-color:var(--c)"><h4 style="color:var(--c)">Fermé par défaut</h4><p>Un rôle absent du tableau reçoit 403. L’admin gère la plateforme, sans aucune donnée client.</p></div>
+<div class="encart" style="border-left-color:var(--c)"><h4 style="color:var(--c)">Isolation par banque</h4><p>Une ressource d’une autre banque renvoie 404, pour ne pas révéler qu’elle existe.</p></div>
+<div class="encart" style="border-left-color:var(--c)"><h4 style="color:var(--c)">Audit avant la réponse</h4><p>Si le journal d’audit est en panne, rien ne sort (503).</p></div>
+</div>
+</div>
+<aside>Ce tableau est la règle de masquage, écrite une seule fois dans l’API et testée case par case. Le testeur voit les initiales et la tranche d’âge ; l’analyste voit la ville et l’âge, avec un motif obligatoire ; le superviseur voit tout ; l’administrateur ne voit aucune donnée client. Trois principes : fermé par défaut, isolation stricte entre banques, et audit écrit avant chaque réponse. Les opérations des analystes passent aussi par l’API (M2-12) : blocage de carte, traitement des alertes, réseau Neo4j et seuils par banque.</aside>
+</section>
