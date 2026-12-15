@@ -1,0 +1,323 @@
+<!-- Partie M5 · Karim · data science (2 slides principales + pages de détail cachées). Modifier librement ; règles dans presentation/README.md. -->
+
+<section class="slide" id="m5-contexte" data-kind="main">
+<p class="sur">Partie M5 · Data science · Karim</p>
+<h2>Ma partie : le cerveau de FraudGuard</h2>
+<p class="chapeau">Pour chaque paiement, elle calcule un score de risque, puis décide : accepter, demander une vérification 3-D Secure ou refuser.</p>
+<div class="probleme">
+<p class="grand">5 sur 1 000</p>
+<p>paiements sont des fraudes. Répondre toujours « pas de fraude » donne 99,5 % de bonnes réponses, et ne sert à rien. Le travail : trouver ces 5 sans gêner les 995 autres.</p>
+</div>
+<p class="titre-pieges">Les trois pièges qui expliquent mes choix <span>· cliquer pour le détail</span></p>
+<div class="pieges">
+<div class="piege anim d1" role="button" tabindex="0" data-go="m5-piege-rares"><p>Piège 1</p><h3>Les fraudes sont rares <span>→</span></h3></div>
+<div class="piege anim d2" role="button" tabindex="0" data-go="m5-piege-temps"><p>Piège 2</p><h3>Le temps <span>→</span></h3></div>
+<div class="piege anim d3" role="button" tabindex="0" data-go="m5-piege-cout"><p>Piège 3</p><h3>Les erreurs n’ont pas le même prix <span>→</span></h3></div>
+</div>
+<aside>Sur 1 000 paiements, 5 sont des fraudes. Le défi, c’est de les trouver sans bloquer les 995 bons clients. Ma partie : le modèle qui note chaque paiement, et les seuils qui décident quoi en faire. Trois pièges expliquent tous mes choix : les fraudes sont rares (on ne juge pas avec l’accuracy), le temps (on prédit le futur avec le passé, sans tricher), et les erreurs n’ont pas le même prix (les seuils sont choisis par le coût). Clique sur un piège pour l’expliquer.</aside>
+</section>
+
+<section class="slide" id="m5-archi" data-kind="main">
+<h2>L’architecture de ma démarche</h2>
+<p class="indice">Un score par paiement, puis deux seuils pour décider. Cliquer sur un bloc ouvre sa page de détail.</p>
+<div class="schema">
+<div class="nuit" style="left:1000px;top:128px;width:664px;height:376px"><p>Chaque nuit, dans le DAG de Manel</p></div>
+<svg width="1664" height="664" viewBox="0 0 1664 664" aria-hidden="true">
+<defs><marker id="pointe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7D8896"/></marker></defs>
+<g fill="none" stroke="#7D8896" stroke-width="3">
+<path d="M460 96V134" marker-end="url(#pointe)"/>
+<path d="M460 232V270" marker-end="url(#pointe)"/>
+<path d="M460 368V406" marker-end="url(#pointe)"/>
+<path d="M460 504V550" marker-end="url(#pointe)"/>
+<path d="M140 528H780"/>
+<path d="M140 528V550" marker-end="url(#pointe)"/>
+<path d="M780 528V550" marker-end="url(#pointe)"/>
+<path d="M1332 316V354" marker-end="url(#pointe)"/>
+<path d="M1024 256H972V320H922" marker-end="url(#pointe)"/>
+</g>
+</svg>
+<div class="boite anim d1" role="button" tabindex="0" data-go="m5-d-donnees" style="left:0;top:0;width:920px;height:96px"><b>Paiement reçu · M5-01 <span>→</span></b><small>montant, heure, commerçant, carte pseudonymisée (HMAC)</small></div>
+<div class="boite anim d1" role="button" tabindex="0" data-go="m5-d-features" style="left:0;top:136px;width:920px;height:96px"><b>22 features · M5-02 <span>→</span></b><small>paiement + habitudes de la carte sur 1 h, 24 h et 30 jours</small></div>
+<div class="boite modele anim d2" role="button" tabindex="0" data-go="m5-d-modele" style="left:0;top:272px;width:920px;height:96px"><b>Modèle LightGBM · M5-03 <span>→</span></b><small>score de 0 à 1 + 3 raisons lisibles <span class="shap" role="button" tabindex="0" data-go="m5-d-shap">SHAP · M5-04 →</span></small></div>
+<div class="boite anim d2" role="button" tabindex="0" data-go="m5-d-seuils" style="left:0;top:408px;width:920px;height:96px"><b>Deux seuils · M5-05 <span>→</span></b><small>0,004 et 0,13, choisis pour minimiser le coût des erreurs</small></div>
+<div class="boite accepter anim d3" role="button" tabindex="0" data-go="m5-d-seuils" style="left:0;top:552px;width:280px;height:96px"><b>Accepter</b><small>score &lt; 0,004</small></div>
+<div class="boite tds anim d3" role="button" tabindex="0" data-go="m5-d-seuils" style="left:320px;top:552px;width:280px;height:96px"><b>3-D Secure</b><small>0,004 à 0,13</small></div>
+<div class="boite refuser anim d3" role="button" tabindex="0" data-go="m5-d-seuils" style="left:640px;top:552px;width:280px;height:96px"><b>Refuser</b><small>score ≥ 0,13</small></div>
+<div class="boite anim d4" role="button" tabindex="0" data-go="m5-d-nuit" style="left:1024px;top:196px;width:616px;height:120px"><b>Réentraînement + MLflow <span>→</span></b><small>nouvelle version promue champion<br>si sa PR-AUC est au moins égale</small></div>
+<div class="boite anim d5" role="button" tabindex="0" data-go="m5-d-derive" style="left:1024px;top:356px;width:616px;height:120px"><b>Dérive · M5-08 <span>→</span></b><small>Evidently : données et PR-AUC par mois<br>alerte si le modèle vieillit</small></div>
+</div>
+<aside>À gauche, ce qui se passe en quelques millisecondes pour chaque paiement : le paiement arrive, l’API calcule ses 22 features avec l’historique de la carte (Redis), LightGBM donne un score entre 0 et 1 avec 3 raisons (SHAP), et deux seuils choisissent la décision : accepter sous 0,004, 3-D Secure entre 0,004 et 0,13, refuser à partir de 0,13. À droite, ce qui tourne chaque nuit dans le DAG de Manel : le modèle est réentraîné et rangé dans MLflow ; il ne devient champion que s’il fait au moins aussi bien ; puis la dérive est mesurée avec Evidently. L’API charge toujours la version champion. Clique sur un bloc pour l’expliquer.</aside>
+</section>
+
+<section class="slide" id="m5-piege-rares" data-kind="detail" data-parent="m5-contexte">
+<p class="sur">Piège 1 sur 3 · Comprendre d’abord</p>
+<h2>Les fraudes sont rares : 0,52 %</h2>
+<p class="chapeau">Avec si peu de fraudes, l’accuracy trompe : on juge avec le rappel, la précision et la PR-AUC.</p>
+<div class="deux">
+<div class="col" style="width:800px">
+<div class="encart anim d1"><h4>Exemple chez nous</h4><p>9 651 fraudes sur 1 852 394 paiements. Un modèle qui répond toujours « pas de fraude » obtient 99,5 % d’accuracy, et ne trouve aucune fraude.</p></div>
+<table class="anim d2">
+<tr><th style="width:52%">À 4,5 % d’alertes, période jamais vue</th><th class="nb">5 règles</th><th class="nb">LightGBM</th></tr>
+<tr><td>Rappel : fraudes attrapées</td><td class="nb">67,0 %</td><td class="nb fort">99,5 %</td></tr>
+<tr><td>Précision : alertes justes</td><td class="nb">5,7 %</td><td class="nb fort">8,5 %</td></tr>
+<tr><td>PR-AUC (hasard ≈ 0,004)</td><td class="nb">0,218</td><td class="nb fort">0,971</td></tr>
+</table>
+</div>
+<div style="width:816px" class="anim d3">
+<div class="fig"><img src="{{pr_courbes}}" alt="Courbes précision-rappel en validation et sur la période jamais vue : LightGBM (PR-AUC 0,987 et 0,971) contre les 5 règles (0,279 et 0,218)" width="780" height="293"></div>
+<p class="leg">Courbes précision-rappel : le modèle (bleu) garde une précision proche de 1 jusqu’à 90 % de rappel ; les règles (gris) s’effondrent.</p>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-piege-temps">Piège suivant : le temps →</span></div>
+<aside>Sur 1 852 394 paiements, seulement 9 651 fraudes, soit 0,52 %. Un modèle qui dit toujours « pas de fraude » a 99,5 % d’accuracy et ne sert à rien. On regarde donc le rappel (la part des fraudes attrapées), la précision (la part des alertes qui sont vraies) et la PR-AUC, qui résume les deux pour tous les seuils. Avec autant d’alertes que les 5 règles métier, LightGBM attrape 99,5 % des fraudes au lieu de 67 %. Attention : 99,5 % ici, c’est le rappel, pas la précision.</aside>
+</section>
+
+<section class="slide" id="m5-piege-temps" data-kind="detail" data-parent="m5-contexte">
+<p class="sur">Piège 2 sur 3 · Comprendre d’abord</p>
+<h2>Le temps : prédire le futur avec le passé</h2>
+<p class="chapeau">On découpe par date, jamais au hasard, et une fraude n’est connue que plus tard.</p>
+<div class="frise">
+<div class="periode anim d1" style="width:380px"><p>Historique</p><p>janvier 2019</p><p>52 525 paiements</p><p>amorce le passé des cartes</p></div>
+<div class="periode anim d2" style="width:420px"><p>Entraînement</p><p>février à décembre 2019</p><p>872 325 paiements</p><p>le modèle apprend</p></div>
+<div class="periode anim d3" style="width:420px"><p>Validation</p><p>janvier à juin 2020</p><p>371 825 paiements</p><p>arrêt anticipé, seuils</p></div>
+<div class="periode jamais anim d4" style="width:420px"><p>Rejeu : jamais vu</p><p>juin à décembre 2020</p><p>555 719 paiements</p><p>c’est ici qu’on juge</p></div>
+</div>
+<div class="deux">
+<div class="col" style="width:936px">
+<div class="encart anim d4"><h4>Pas de triche avec le futur</h4><p>Chaque feature n’utilise que le passé du paiement. Le taux de fraude d’un commerçant ne compte que les fraudes connues depuis 30 jours. Vérifié : 50 544 paiements rejoués dans l’API, 0 % d’écart avec l’entraînement.</p></div>
+</div>
+<div style="width:680px" class="anim d5">
+<div class="fig"><img src="{{import_par_semaine}}" alt="Précision des alertes par semaine d’un fichier importé : 2 % la semaine 1, 29 %, 49 %, 68 %, puis 72 % la semaine 5" width="644" height="254"></div>
+<p class="leg">Sans historique, la précision d’un fichier importé part de 2 % et monte à 72 % en 5 semaines.</p>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-piege-cout">Piège suivant : le prix des erreurs →</span></div>
+<aside>Un modèle de fraude doit prédire l’avenir à partir du passé. J’ai donc découpé les données par date : on apprend sur 2019, on règle sur le début de 2020, et on juge sur la fin de 2020, que le modèle n’a jamais vue. Deuxième point : en vrai, une fraude est signalée des semaines plus tard. Les features n’utilisent donc que les fraudes connues depuis 30 jours. J’ai vérifié que l’API calcule exactement comme l’entraînement : 0 % d’écart sur 50 544 paiements. Exemple concret : sur la page Importer, un fichier arrive sans le passé des cartes, d’où une précision de 2 % la première semaine, qui remonte à 72 % la cinquième.</aside>
+</section>
+
+<section class="slide" id="m5-piege-cout" data-kind="detail" data-parent="m5-contexte">
+<p class="sur">Piège 3 sur 3 · Comprendre d’abord</p>
+<h2>Les erreurs n’ont pas le même prix</h2>
+<p class="chapeau">Laisser passer une fraude de 900 $ coûte bien plus que déranger un client avec un code SMS : les seuils sont choisis par le coût, pas fixés à 0,5.</p>
+<div class="deux">
+<div style="width:936px" class="anim d1">
+<table>
+<tr><th style="width:22%">Décision</th><th style="width:36%">Client honnête</th><th>Fraude</th></tr>
+<tr><td class="fort">Accepter</td><td>0</td><td>le montant est perdu</td></tr>
+<tr><td class="fort">3-D Secure</td><td>8 € (gêne 5 € + traitement 3 €)</td><td>3 € + 10 % du montant (stoppe 90 % des fraudes)</td></tr>
+<tr><td class="fort">Refuser</td><td>28 € (vente perdue 25 € + 3 €)</td><td>3 €</td></tr>
+</table>
+</div>
+<div class="col anim d2" style="width:680px">
+<div class="encart"><h4>Exemple : une fraude de 900 $</h4><p>Acceptée : 900 $ perdus. En 3-D Secure : 3 € + 90 $. Refusée : 3 €. Pour un client honnête, le 3-D Secure coûte 8 € et un refus 28 €.</p></div>
+</div>
+</div>
+<p class="fort" style="font-size:24px;margin-top:32px">Sur la période jamais vue : ancien réglage 0,50 / 0,85 → nouveau 0,004 / 0,13</p>
+<div class="stats">
+<div class="stat anim d2"><p>Coût total</p><b>83 564 → 31 745</b><em>−62 %</em></div>
+<div class="stat anim d3"><p>Fraudes acceptées</p><b>257 → 61</b></div>
+<div class="stat anim d4"><p>Clients en 3-D Secure</p><b>34 → 884</b></div>
+<div class="stat anim d5"><p>Refus à tort</p><b>17 → 148</b></div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-piege-rares">Revoir le piège 1 →</span></div>
+<aside>Toutes les erreurs ne coûtent pas pareil. Une fraude acceptée coûte son montant. Un 3-D Secure demandé à un client honnête coûte environ 8 € de gêne et de traitement ; un refus à tort, 28 €. J’ai donc donné un prix à chaque erreur, puis cherché les deux seuils qui rendent le coût total le plus bas. Résultat sur la période jamais vue : le coût baisse de 62 %, et 61 fraudes passent au lieu de 257. En échange, on demande plus souvent un 3-D Secure : 884 clients au lieu de 34, sur 555 719 paiements. Ces coûts sont des hypothèses ; je les ai fait varier, et le seuil 3-D Secure bouge très peu.</aside>
+</section>
+
+<section class="slide" id="m5-d-donnees" data-kind="detail" data-parent="m5-archi">
+<p class="sur">Architecture · Paiement reçu · M5-01</p>
+<h2>Les données : 1,85 million de paiements</h2>
+<div class="prepa anim d1" role="button" tabindex="0" data-go="m5-d-preparation">
+<div><h3>Préparation et traitement des données</h3><p>fraudTrain + fraudTest réunis · 999 cartes, 693 commerçants, 0,52 % de fraudes · carte pseudonymisée · découpage par date</p></div>
+<span class="voir">Voir le détail →</span>
+</div>
+<div class="eda anim d2">
+<h3>EDA : taux de fraude par variable <span>· cliquer sur une variable pour voir son graphe</span></h3>
+<div class="eda-corps">
+<div class="vars">
+<div class="var choisie" role="button" tabindex="0" data-var="heure"><b>Heure</b><span>22 h à 4 h : 85 % des fraudes</span></div>
+<div class="var" role="button" tabindex="0" data-var="montant"><b>Montant</b><span>de 300 à 2 000 $ : 8 à 28 %</span></div>
+<div class="var" role="button" tabindex="0" data-var="categorie"><b>Catégorie</b><span>en ligne et supermarchés : 58 %</span></div>
+<div class="var" role="button" tabindex="0" data-var="mois"><b>Mois</b><span>en baisse : 0,18 % en déc. 2020</span></div>
+<div class="var" role="button" tabindex="0" data-var="jour"><b>Jour</b><span>0,40 à 0,64 % : signal faible</span></div>
+<div class="var" role="button" tabindex="0" data-var="age"><b>Âge</b><span>0,39 à 0,70 % : signal faible</span></div>
+<div class="var" role="button" tabindex="0" data-var="ville"><b>Taille de ville</b><span>0,50 à 0,55 % : aucun signal</span></div>
+<div class="var" role="button" tabindex="0" data-var="distance"><b>Distance</b><span>0,49 à 0,54 % : aucun signal</span></div>
+<p class="ref">À battre : 5 règles métier, 67 % des fraudes attrapées</p>
+</div>
+<div class="graphe">
+<div class="fig">
+<img data-g="heure" src="{{eda_heure}}" alt="Taux de fraude par heure : environ 1,3 % de 0 h à 3 h, 2,6 % à 22 h et 23 h, autour de 0,1 % le reste de la journée" width="800" height="300">
+<img data-g="montant" src="{{eda_montant}}" alt="Taux de fraude par tranche de montant : sous 0,3 % jusqu’à 200 $, 2,2 % de 200 à 300 $, 7,8 % de 300 à 500 $, 21,4 % de 500 à 1 000 $, 27,7 % de 1 000 à 2 000 $, 0 au-delà" width="800" height="300" hidden>
+<img data-g="categorie" src="{{eda_categorie}}" alt="Taux de fraude par catégorie : shopping_net 1,59 %, misc_net 1,30 %, grocery_pos 1,27 %, puis shopping_pos 0,63 % et les autres sous 0,45 %" width="800" height="300" hidden>
+<img data-g="mois" src="{{eda_mois}}" alt="Taux de fraude par mois de janvier 2019 à décembre 2020, entre 0,37 et 1,04 %, avec 0,18 % en décembre 2020" width="800" height="300" hidden>
+<img data-g="jour" src="{{eda_jour}}" alt="Taux de fraude par jour : lundi 0,40 %, mardi 0,47 %, mercredi 0,61 %, jeudi 0,64 %, vendredi 0,64 %, samedi 0,57 %, dimanche 0,46 %" width="800" height="300" hidden>
+<img data-g="age" src="{{eda_age}}" alt="Taux de fraude par tranche d’âge : 18-29 ans 0,52 %, 30-39 ans 0,43 %, 40-49 ans 0,39 %, 50-59 ans 0,67 %, 60-69 ans 0,60 %, 70 ans et plus 0,70 %" width="800" height="300" hidden>
+<img data-g="ville" src="{{eda_ville}}" alt="Taux de fraude par taille de ville : entre 0,50 et 0,55 % pour les quatre tailles" width="800" height="300" hidden>
+<img data-g="distance" src="{{eda_distance}}" alt="Taux de fraude par distance client-commerçant : entre 0,49 et 0,54 % pour toutes les tranches" width="800" height="300" hidden>
+</div>
+<p class="leg" data-l="heure">Taux de fraude par heure locale : 2,6 % à 22 h et 23 h, environ 1,3 % de 0 h à 3 h, 0,1 % en journée.</p>
+<p class="leg" data-l="montant" hidden>Taux de fraude par tranche de montant : 21 % de 500 à 1 000 $, 28 % de 1 000 à 2 000 $, aucune fraude au-delà.</p>
+<p class="leg" data-l="categorie" hidden>shopping_net, misc_net et grocery_pos : de 1,3 à 1,6 % de fraudes, et 58 % de toutes les fraudes.</p>
+<p class="leg" data-l="mois" hidden>De 1,04 % en février 2019 à 0,18 % en décembre 2020 : un premier signe de dérive (M5-08).</p>
+<p class="leg" data-l="jour" hidden>Du lundi (0,40 %) au vendredi (0,64 %) : un écart faible ; le jour reste une feature.</p>
+<p class="leg" data-l="age" hidden>Les 50 ans et plus un peu plus touchés (0,60 à 0,70 %) : signal faible, gardé en tranche d’âge.</p>
+<p class="leg" data-l="ville" hidden>Presque le même taux quelle que soit la taille de la ville : pas de signal.</p>
+<p class="leg" data-l="distance" hidden>Dans Sparkov, le commerçant est tiré au hasard autour du client : la distance n’apporte rien.</p>
+</div>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-features">Bloc suivant : les features →</span></div>
+<aside>Les données viennent du jeu Sparkov : 1,85 million de paiements synthétiques, 999 cartes, 693 commerçants, 0,52 % de fraudes. Le cadre du haut ouvre le détail de la préparation. En dessous, l’EDA : pour chaque variable, une remarque, et un clic montre son taux de fraude. Les signaux forts : l’heure (85 % des fraudes la nuit), le montant (de 8 à 28 % de fraudes entre 300 et 2 000 $) et la catégorie (achats en ligne et supermarchés, 58 % des fraudes). Le mois montre déjà une dérive en fin 2020. L’âge et le jour sont des signaux faibles ; la taille de la ville et la distance n’apportent rien. Avant tout modèle, j’ai codé 5 règles métier pour avoir une référence : elles attrapent 67 % des fraudes, mais 94 % de leurs alertes sont fausses.</aside>
+</section>
+
+<section class="slide" id="m5-d-preparation" data-kind="detail" data-parent="m5-d-donnees">
+<p class="sur">Données · Préparation · M5-01</p>
+<h2>Préparation et traitement des données</h2>
+<p class="chapeau">Une seule base pour tout M5, construite par ml/donnees.py et relue chaque nuit.</p>
+<div class="etapes-prepa">
+<div class="ep anim d1"><b><i>1</i>Réunir</b><span>fraudTrain (1 296 675) + fraudTest (555 719) = 1 852 394 paiements, de janvier 2019 à décembre 2020</span></div>
+<div class="ep anim d2"><b><i>2</i>Contrôler</b><span>aucun doublon de transaction, aucun chevauchement dans le temps entre les deux fichiers</span></div>
+<div class="ep anim d3"><b><i>3</i>Minimiser</b><span>carte → card_id (HMAC, même clé que l’ingestion) ; ni nom, ni adresse, ni date de naissance</span></div>
+<div class="ep anim d4"><b><i>4</i>Calculer</b><span>distance client-commerçant, taille de ville, tranche d’âge ; heure locale gardée</span></div>
+<div class="ep anim d5"><b><i>5</i>Découper</b><span>par date, jamais au hasard : historique, entraînement, validation, rejeu (fraudTest)</span></div>
+</div>
+<div class="deux">
+<div class="encart anim d4" style="width:808px"><h4>Pourquoi garder l’heure locale</h4><p>85 % des fraudes ont lieu entre 22 h et 4 h, heure du porteur. Convertir l’heure aurait détruit le signal le plus fort.</p></div>
+<div class="encart anim d5" style="width:808px"><h4>Problèmes rencontrés</h4><p>Données joignables seulement depuis le PC : scripts .bat. Clé carte × temps en nanosecondes trop grande pour un entier 64 bits : passage aux secondes.</p></div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour aux données</span><span role="button" tabindex="0" data-go="m5-d-features">Suite : les features →</span></div>
+<aside>Toute ma partie repose sur une seule base. J’ai réuni les deux fichiers Sparkov, parce que les premiers paiements de fraudTest ont leur passé dans fraudTrain. J’ai vérifié qu’il n’y a ni doublon ni chevauchement. J’ai minimisé les données : la carte devient un identifiant HMAC, le même que celui de l’ingestion, et le nom, l’adresse ou la date de naissance ne sortent jamais de la préparation. J’ai calculé la distance, la taille de la ville et la tranche d’âge, et gardé l’heure locale, qui porte le signal le plus fort. Enfin, j’ai découpé par date, jamais au hasard.</aside>
+</section>
+
+<section class="slide" id="m5-d-features" data-kind="detail" data-parent="m5-archi">
+<p class="sur">Architecture · 22 features · M5-02</p>
+<h2>22 features calculées au moment du paiement</h2>
+<p class="chapeau">Le modèle voit le paiement et les habitudes de la carte, avec seulement ce qui était connu à cet instant.</p>
+<div class="deux">
+<div class="col" style="width:900px">
+<table class="anim d1">
+<tr><th style="width:36%">Famille</th><th class="nb" style="width:10%">Nb</th><th>Exemples</th></tr>
+<tr><td>Le paiement</td><td class="nb">7</td><td>montant, catégorie, heure, nuit</td></tr>
+<tr><td>Le client</td><td class="nb">1</td><td>tranche d’âge</td></tr>
+<tr><td>L’historique de la carte</td><td class="nb">12</td><td>paiements et montant sur 24 h, écart à la moyenne de 30 jours</td></tr>
+<tr><td>Les taux lissés</td><td class="nb">2</td><td>taux de fraude du commerçant et de la catégorie</td></tr>
+</table>
+<div class="encart anim d2"><h4>Même calcul partout (H8)</h4><p>Hors ligne et dans l’API (profil Redis de la carte) : 50 544 paiements rejoués, 0 % d’écart.</p></div>
+</div>
+<div style="width:716px" class="anim d3">
+<div class="fig"><img src="{{shap_parts}}" alt="Part de l’importance SHAP par variable : montant 19,4 %, montant_24h 13,2 %, categorie 9,0 %, nuit 7,5 %, puis nb_tx_24h 5,9 %, nb_tx_30j 5,6 %, heure 5,4 %, minutes_depuis_derniere_tx 5,0 %, city_pop 4,7 %, montant_moyen_30j 3,2 %, ratio_montant_moyenne_30j 3,1 %, tranche_age 3,0 %" width="680" height="357"></div>
+<p class="leg">Importance mesurée avec SHAP : le montant, le montant des 24 h, la catégorie et la nuit font la moitié de l’effet. Les 22 variables sont gardées.</p>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-modele">Bloc suivant : le modèle →</span></div>
+<aside>Le modèle ne voit pas seulement le paiement : il voit les habitudes de la carte, par exemple combien elle a dépensé sur 24 heures par rapport à sa moyenne des 30 derniers jours. Les 22 features n’utilisent que ce qui était connu au moment du paiement. Le même calcul existe deux fois : hors ligne pour entraîner, et en ligne dans l’API avec le profil de la carte dans Redis. J’ai vérifié sur 50 544 paiements : 0 % d’écart. Pour savoir quelles variables comptent le plus, j’ai utilisé SHAP, qui mesure la part de chaque variable dans chaque score : le montant, le montant des 24 heures, la catégorie et la nuit font à eux quatre la moitié de l’effet. Les 22 variables sont gardées.</aside>
+</section>
+
+<section class="slide" id="m5-d-modele" data-kind="detail" data-parent="m5-archi">
+<p class="sur">Architecture · Modèle LightGBM · M5-03</p>
+<h2>Pourquoi LightGBM</h2>
+<p class="chapeau">Des arbres de décision construits les uns après les autres, chacun corrigeant les erreurs des précédents (gradient boosting).</p>
+<div class="deux">
+<div class="col" style="width:800px;gap:10px">
+<div class="raison anim d1"><b>Données en tableau</b><span>22 colonnes, nombres et catégories, prises telles quelles, sans normalisation</span></div>
+<div class="raison anim d2"><b>Catégories</b><span>la catégorie du commerçant est lue directement, sans encodage</span></div>
+<div class="raison anim d3"><b>Rapide</b><span>réentraîné chaque nuit ; l’arrêt anticipé fixe 909 arbres</span></div>
+<div class="raison anim d4"><b>Explicable</b><span>SHAP exact calculé par LightGBM lui-même : 3 raisons par décision</span></div>
+<div class="raison anim d5"><b>Simple à servir</b><span>un modèle dans MLflow, que l’API charge (version champion)</span></div>
+</div>
+<div style="width:816px" class="anim d3">
+<div class="fig"><img src="{{h2_comparaison}}" alt="Précision, rappel et coût total, 5 règles contre LightGBM, en validation et sur la période jamais vue : rappel 67,0 % contre 99,5 %, coût 271,5 k contre 190,8 k" width="780" height="235"></div>
+<p class="leg">À taux d’alertes égal : précision, rappel et coût, 5 règles (gris) contre LightGBM (bleu).</p>
+<div class="resultat"><p class="gros">0,971</p><p>PR-AUC sur la période jamais vue (règles : 0,218). Avec autant d’alertes que les règles, 99,5 % des fraudes trouvées au lieu de 67 %, coût −30 %.</p></div>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-shap">Bloc suivant : SHAP et anomalies →</span></div>
+<aside>Pourquoi LightGBM ? Nos données sont un tableau : 22 colonnes, des nombres et des catégories. Les arbres de décision les prennent telles quelles, sans normalisation, et LightGBM lit la catégorie du commerçant directement. Il est rapide : on peut le réentraîner chaque nuit, et l’arrêt anticipé a fixé 909 arbres. Il est explicable : il calcule lui-même les valeurs SHAP exactes, d’où les 3 raisons de chaque décision. Et il est simple à servir : un modèle dans MLflow que l’API charge. Le résultat : une PR-AUC de 0,971 sur la période jamais vue, contre 0,218 pour les règles ; avec autant d’alertes qu’elles, 99,5 % des fraudes trouvées au lieu de 67 %. Je ne l’ai pas comparé à un réseau de neurones : c’est une suite possible.</aside>
+</section>
+
+<section class="slide" id="m5-d-shap" data-kind="detail" data-parent="m5-archi">
+<p class="sur">Architecture · SHAP et anomalies · M5-04</p>
+<h2>Expliquer les alertes, tester les anomalies</h2>
+<p class="chapeau">SHAP donne les 3 raisons de chaque décision ; l’Isolation Forest rattrape 19 % des fraudes manquées, mais coûte trop cher.</p>
+<div class="deux">
+<div style="width:557px" class="anim d1">
+<div class="fig"><img src="{{shap_importance}}" alt="Importance SHAP moyenne par feature : montant en tête, puis montant_24h, catégorie et nuit" width="521" height="430"></div>
+<p class="leg">Ce qui pèse le plus dans le score (période jamais vue).</p>
+</div>
+<div class="col" style="width:1059px">
+<div class="encart anim d2"><h4>SHAP, dans l’API</h4><p>Pour chaque paiement, les 3 features qui ont le plus poussé le score, avec un libellé en français. Le montant, le montant des 24 h, la catégorie et la nuit expliquent la moitié des décisions.</p></div>
+<div class="encart anim d3"><h4>Isolation Forest (H3)</h4><p>Appris sans étiquette sur 300 000 paiements normaux. Il rattrape 49 des 257 fraudes manquées (19,1 % ; critère : 15 %), mais ajoute 5 227 alertes : le coût passe de 77 269 à 82 465. H3 est validée, mais le détecteur est désactivé.</p></div>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-seuils">Bloc suivant : les seuils →</span></div>
+<aside>Deux questions ici. D’abord, pourquoi le modèle alerte-t-il ? SHAP calcule, pour chaque paiement, la contribution de chaque feature au score ; l’API renvoie les 3 plus fortes, en français. Ensuite, un détecteur d’anomalies, l’Isolation Forest, appris sans étiquette, rattrape-t-il des fraudes que LightGBM manque ? Oui, 19 % d’entre elles, donc H3 est validée. Mais il ajoute plus de 5 000 alertes, ce qui coûte plus que les fraudes rattrapées : je l’ai désactivé.</aside>
+</section>
+
+<section class="slide" id="m5-d-seuils" data-kind="detail" data-parent="m5-archi">
+<p class="sur">Architecture · Deux seuils · M5-05</p>
+<h2>Deux seuils choisis par le coût</h2>
+<p class="chapeau">Sur la validation, on calcule le coût de chaque couple de seuils et on garde le minimum : 3-D Secure dès 0,004, refus dès 0,13.</p>
+<div class="deux">
+<div style="width:900px" class="anim d1">
+<div class="fig"><img src="{{scores}}" alt="Distribution du score du modèle en échelle logarithmique : les paiements normaux sont presque tous sous 0,0001, les fraudes presque toutes au-dessus de 0,9 ; traits verticaux aux seuils 0,004 et 0,13" width="864" height="359"></div>
+<p class="leg">Score du modèle (échelle logarithmique) : les paiements normaux sont presque tous sous 0,0001. Traits : les deux seuils.</p>
+</div>
+<div class="col" style="width:716px">
+<table class="anim d2">
+<tr><th style="width:36%">Décision</th><th style="width:34%">Score</th><th class="nb">Paiements</th></tr>
+<tr><td class="fort" style="background:var(--bon-fond)">Accepter</td><td>sous 0,004</td><td class="nb">552 603</td></tr>
+<tr><td class="fort" style="background:var(--att-fond)">3-D Secure</td><td>0,004 à 0,13</td><td class="nb">994</td></tr>
+<tr><td class="fort" style="background:var(--crit-fond)">Refuser</td><td>0,13 et plus</td><td class="nb">2 122</td></tr>
+</table>
+<div class="encart anim d3"><h4>Si les coûts changent</h4><p>Le seuil 3-D Secure reste entre 0,004 et 0,01. Le seuil de refus varie de 0,02 à 0,88 selon le prix d’un refus à tort et l’efficacité du 3-D Secure.</p></div>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-nuit">Bloc suivant : chaque nuit →</span></div>
+<aside>Le score ne décide rien seul. Deux seuils créent trois zones : accepter, 3-D Secure, refuser. L’ancien réglage, 0,50 et 0,85, était choisi au jugé. J’ai calculé sur la validation le coût de chaque couple de seuils et gardé le moins cher : 0,004 et 0,13. Ils paraissent très bas, mais les paiements normaux ont presque tous un score sous 0,0001 : un seuil à 0,004 ne gêne presque personne. Le tableau donne les décisions sur la période jamais vue, sur 555 719 paiements. Les seuils sont publiés avec le modèle dans MLflow et l’API d’Achraf les applique.</aside>
+</section>
+
+<section class="slide" id="m5-d-nuit" data-kind="detail" data-parent="m5-archi">
+<p class="sur">Architecture · Réentraînement et MLflow · M5-03</p>
+<h2>Chaque nuit : réentraîner sans risque</h2>
+<p class="chapeau">Le DAG de Manel relance tout ; une nouvelle version ne devient champion que si sa PR-AUC de validation est au moins égale.</p>
+<div class="etapes">
+<div class="etape anim d1"><p>Étape 1</p><b>Données</b><p>lues dans le Data Lake</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d2"><p>Étape 2</p><b>Entraînement</b><p>LightGBM, arrêt anticipé</p></div>
+<div class="fleche">→</div>
+<div class="etape cle anim d3"><p>Étape 3</p><b>Champion ?</b><p>MLflow : promu si PR-AUC au moins égale</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d4"><p>Étape 4</p><b>Seuils</b><p>rechoisis par le coût, calibration</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d5" role="button" tabindex="0" data-go="m5-d-derive"><p>Étape 5</p><b>Dérive →</b><p>mesurée avec Evidently</p></div>
+</div>
+<div class="deux">
+<div class="encart anim d4" style="width:808px"><h4>Ce que l’API charge</h4><p>La version champion du registre fraudguard, avec ses seuils (étiquettes de la version) et sa calibration (calibration.json).</p></div>
+<div class="encart anim d5" style="width:808px"><h4>Pourquoi cette règle</h4><p>Un entraînement raté ou moins bon ne remplace jamais le modèle en service : l’API garde l’ancien champion.</p></div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-derive">Bloc suivant : la dérive →</span></div>
+<aside>Chaque nuit, le DAG de Manel relance la chaîne : les données sont lues dans le Data Lake, LightGBM est réentraîné, et la nouvelle version est rangée dans MLflow. Elle ne devient champion que si sa PR-AUC de validation est au moins égale à celle du champion actuel. Ensuite, les seuils sont rechoisis par le coût et publiés avec le modèle, avec la calibration. Dernière étape : la mesure de la dérive avec Evidently. L’API charge toujours la version champion : un mauvais entraînement ne casse donc jamais le service.</aside>
+</section>
+
+<section class="slide" id="m5-d-derive" data-kind="detail" data-parent="m5-archi">
+<p class="sur">Architecture · Dérive · M5-08</p>
+<h2>Surveiller la dérive avec Evidently</h2>
+<p class="chapeau">Sur 6 mois jamais vus, la PR-AUC ne perd que 1,7 point ; décembre 2020 dérive le plus, sans perte notable.</p>
+<div class="deux">
+<div style="width:623px" class="anim d1">
+<div class="fig"><img src="{{derive}}" alt="En haut, part des features qui dérivent et distance du score, de juin à décembre 2020 ; en bas, PR-AUC du mois entre 0,955 et 0,978, au-dessus du seuil d’alerte" width="587" height="440"></div>
+<p class="leg">Dérive des données et PR-AUC, mois par mois.</p>
+</div>
+<div style="width:993px" class="anim d2">
+<ul class="liste">
+<li>Chaque nuit, après l’entraînement, chaque feature est comparée à l’entraînement : Wasserstein pour les nombres, Jensen-Shannon pour les catégories, seuil 0,1.</li>
+<li>« À surveiller » si la moitié des features dérivent ; alerte si la PR-AUC perd plus de 5 points.</li>
+<li>Pire mois : juillet 2020, −3,2 points.</li>
+<li>Décembre 2020 : 41 % des features dérivent (achats de fin d’année) et le taux de fraude est divisé par deux.</li>
+<li>Tous les mois restent « ok » : H7 validée.</li>
+</ul>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-donnees">Revoir le premier bloc →</span></div>
+<aside>Un modèle peut vieillir : les clients et les fraudeurs changent. Chaque nuit, après l’entraînement, Evidently compare les données récentes à celles de l’entraînement, feature par feature, et on suit la PR-AUC mois par mois une fois les fraudes connues. Sur six mois jamais vus, la PR-AUC ne perd que 1,7 point ; le pire mois est juillet 2020. Décembre dérive le plus, à cause des achats de fin d’année, sans perte de performance. L’hypothèse H7 est donc validée.</aside>
+</section>

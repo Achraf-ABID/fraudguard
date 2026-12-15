@@ -1,0 +1,73 @@
+<!-- Ouverture commune : couverture et architecture de l’équipe. Modifier librement ; règles dans presentation/README.md. -->
+
+<section class="slide couverture" id="cover" data-kind="main">
+<div>
+<p class="sur">Projet M2 IMSD · NoSQL et systèmes distribués</p>
+<h1>FraudGuard</h1>
+<p class="sous-titre">Détection de la fraude à la carte bancaire en temps réel</p>
+</div>
+<div>
+<div class="equipe">
+<div role="button" tabindex="0" data-go="m1-role" class="membre anim d1"><p>M1</p><h3>Elyas</h3><p>Ingestion et base clients</p></div>
+<div role="button" tabindex="0" data-go="m2-role" class="membre anim d2"><p>M2</p><h3>Achraf</h3><p>API, sécurité, plateforme</p></div>
+<div role="button" tabindex="0" data-go="m3-role" class="membre anim d3"><p>M3</p><h3>Manel</h3><p>Data Lake et batch</p></div>
+<div role="button" tabindex="0" data-go="m4-role" class="membre anim d4"><p>M4</p><h3>Marwa</h3><p>Site web et analytique</p></div>
+<div role="button" tabindex="0" data-go="m5-contexte" class="membre anim d5"><p>M5</p><h3>Karim</h3><p>Data science</p></div>
+</div>
+<p class="aide" style="margin-top:40px">Flèches pour avancer · clic sur un membre ou un élément pour y aller · Entrée ou Échap pour revenir · F plein écran · N notes</p>
+</div>
+<aside>Couverture de l’équipe. Chaque membre présente ensuite sa partie, de M1 à M5.</aside>
+</section>
+
+<section class="slide" id="equipe-archi" data-kind="main">
+<p class="sur">FraudGuard · l’équipe</p>
+<h2>Architecture : qui fait quoi</h2>
+<div class="legende-eq">
+<span class="chip m1" role="button" tabindex="0" data-go="m1-role"><i>M1</i>Elyas · ingestion</span>
+<span class="chip m2" role="button" tabindex="0" data-go="m2-role"><i>M2</i>Achraf · API et plateforme</span>
+<span class="chip m3" role="button" tabindex="0" data-go="m3-role"><i>M3</i>Manel · Data Lake</span>
+<span class="chip m4" role="button" tabindex="0" data-go="m4-role"><i>M4</i>Marwa · site web</span>
+<span class="chip m5" role="button" tabindex="0" data-go="m5-contexte"><i>M5</i>Karim · data science</span>
+</div>
+<div class="global">
+<svg width="1664" height="620" viewBox="0 0 1664 620" aria-hidden="true">
+<defs><marker id="pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7D8896"/></marker></defs>
+<g fill="none" stroke="#7D8896" stroke-width="3">
+<path d="M390 75H430" marker-end="url(#pg)"/><path d="M642 75H682" marker-end="url(#pg)"/><path d="M894 75H934" marker-end="url(#pg)"/><path d="M1146 75H1186" marker-end="url(#pg)"/><path d="M1398 75H1438" marker-end="url(#pg)"/>
+<path d="M1545 30V10H789V28" marker-end="url(#pg)" stroke-dasharray="8 6"/>
+<path d="M789 218V122" marker-start="url(#pg)" marker-end="url(#pg)"/>
+<path d="M1041 220V170H850V122" marker-end="url(#pg)"/>
+<path d="M537 120V408" marker-end="url(#pg)"/>
+<path d="M390 265H682" marker-end="url(#pg)"/>
+<path d="M642 455H682" marker-end="url(#pg)"/><path d="M894 455H934" marker-end="url(#pg)"/><path d="M1146 455H1186" marker-end="url(#pg)"/>
+<path d="M1293 410V360H1041V312" marker-end="url(#pg)"/>
+<path d="M1041 500V525H1545V502" marker-end="url(#pg)"/>
+<path d="M1545 410V312" marker-end="url(#pg)"/>
+<path d="M1545 220V122" marker-end="url(#pg)"/>
+</g>
+</svg>
+<p class="voie" style="top:58px">Temps réel</p>
+<p class="voie" style="top:234px">État et sécurité</p>
+<p class="voie" style="top:424px">Chaque nuit<br>(Airflow)</p>
+<p class="lib" style="left:398px;top:228px">Debezium</p>
+<div class="bx m1" role="button" tabindex="0" data-go="m1-role" style="left:180px;top:30px"><b>Simulateur<i>M1</i></b><small>Sparkov → Kafka</small></div>
+<div class="bx m1" role="button" tabindex="0" data-go="m1-role" style="left:432px;top:30px"><b>Kafka<i>M1</i></b><small>transactions</small></div>
+<div class="bx m2" role="button" tabindex="0" data-go="m2-role" style="left:684px;top:30px"><b>API /score<i>M2</i></b><small>décide en direct</small></div>
+<div class="bx m2" role="button" tabindex="0" data-go="m2-role" style="left:936px;top:30px"><b>Kafka<i>M2</i></b><small>decisions</small></div>
+<div class="bx m4" role="button" tabindex="0" data-go="m4-role" style="left:1188px;top:30px"><b>Alertes<i>M4</i></b><small>MongoDB</small></div>
+<div class="bx m4" role="button" tabindex="0" data-go="m4-role" style="left:1440px;top:30px"><b>Site web<i>M4</i></b><small>Streamlit</small></div>
+<div class="bx m1" role="button" tabindex="0" data-go="m1-role" style="left:180px;top:220px"><b>Base clients<i>M1</i></b><small>PostgreSQL</small></div>
+<div class="bx m2" role="button" tabindex="0" data-go="m2-role" style="left:684px;top:220px"><b>Redis<i>M2</i></b><small>cartes et taux</small></div>
+<div class="bx m5" role="button" tabindex="0" data-go="m5-contexte" style="left:936px;top:220px"><b>MLflow<i>M5</i></b><small>modèle champion</small></div>
+<div class="bx m2" role="button" tabindex="0" data-go="m2-role" style="left:1188px;top:220px"><b>Keycloak<i>M2</i></b><small>4 rôles, jetons</small></div>
+<div class="bx m4" role="button" tabindex="0" data-go="m4-role" style="left:1440px;top:220px"><b>Superset<i>M4</i></b><small>9 indicateurs</small></div>
+<div class="bx m1" role="button" tabindex="0" data-go="m1-role" style="left:180px;top:410px"><b>S3 raw<i>M1</i></b><small>Sparkov brut</small></div>
+<div class="bx m3" role="button" tabindex="0" data-go="m3-role" style="left:432px;top:410px"><b>Bronze<i>M3</i></b><small>Spark Streaming</small></div>
+<div class="bx m3" role="button" tabindex="0" data-go="m3-role" style="left:684px;top:410px"><b>Silver<i>M3</i></b><small>+ qualité</small></div>
+<div class="bx m3" role="button" tabindex="0" data-go="m3-role" style="left:936px;top:410px"><b>Gold<i>M3</i></b><small>7 tables, Feast</small></div>
+<div class="bx m5" role="button" tabindex="0" data-go="m5-contexte" style="left:1188px;top:410px"><b>Entraînement<i>M5</i></b><small>modèle, seuils</small></div>
+<div class="bx m3" role="button" tabindex="0" data-go="m3-role" style="left:1440px;top:410px"><b>Entrepôt<i>M3</i></b><small>et graphe Neo4j</small></div>
+<div class="bande m2" role="button" tabindex="0" data-go="m2-role"><i style="font-style:normal;padding:2px 10px;border-radius:999px;background:var(--c);color:#fff;font-weight:600;font-size:20px">M2</i>Plateforme : Docker, Helm, k3s, HTTPS · CI : lint et tests à chaque pull request (58 fusionnées)</div>
+</div>
+<aside>Voici toute la chaîne, et qui a construit chaque pièce. En haut, le temps réel : le simulateur d’Elyas rejoue Sparkov dans Kafka, l’API d’Achraf décide pour chaque paiement, les décisions repartent dans Kafka, le service de Marwa crée les alertes dans MongoDB et le site les affiche. Au milieu, l’état et la sécurité : la base clients chiffrée, Redis pour l’historique des cartes, MLflow pour le modèle de Karim, Keycloak pour les rôles. En bas, ce qui tourne chaque nuit dans le DAG de Manel : Bronze, Silver, Gold, puis l’entraînement et l’entrepôt pour Superset. Un clic sur un bloc ouvre la partie de son auteur.</aside>
+</section>

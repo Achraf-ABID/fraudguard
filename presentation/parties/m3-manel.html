@@ -1,0 +1,48 @@
+<!-- Partie M3 · Manel · Data Lake et batch. Modifier librement ; règles dans presentation/README.md. -->
+
+<section class="slide m3" id="m3-role" data-kind="main">
+<p class="sur">Partie M3 · Data Lake et batch · Manel</p>
+<h2>Archiver, nettoyer, préparer chaque nuit</h2>
+<p class="chapeau">Le flux Kafka est archivé dans S3, nettoyé, puis transformé en tables Gold pour le modèle, Redis, Superset et Neo4j.</p>
+<div class="cartes m3">
+<div class="carte anim d1"><p>M3-03</p><h3>Bronze</h3><p>Spark Structured Streaming archive les topics Kafka dans S3, en Parquet.</p></div>
+<div class="carte anim d1"><p>M3-04</p><h3>Silver</h3><p>Un seul exemplaire par paiement ; les lignes rejetées sont gardées avec leur motif.</p></div>
+<div class="carte anim d2"><p>M3-08</p><h3>Qualité</h3><p>Great Expectations : 18 contrôles sur les transactions ; un échec arrête la nuit.</p></div>
+<div class="carte anim d2"><p>M3-02 · M3-05</p><h3>Gold</h3><p>7 tables définies avant le code : étiquettes, 22 features, taux de fraude, indicateurs, performance.</p></div>
+<div class="carte anim d3"><p>M3-06</p><h3>Feast</h3><p>Mêmes features à l’entraînement et en production : écart maximal 0,000 % (seuil 0,1 %).</p></div>
+<div class="carte anim d3"><p>M3-09 · M3-10</p><h3>Neo4j et entrepôt</h3><p>Graphe client – carte – marchand ; agrégats dans PostgreSQL pour Superset, sans donnée personnelle.</p></div>
+</div>
+<aside>Ma partie garde et prépare les données. Spark Streaming archive Kafka dans S3, en Bronze. Silver enlève les doublons, puisque Kafka peut livrer un message deux fois, et garde les lignes rejetées avec leur motif. Great Expectations contrôle Silver : si un contrôle échoue, la nuit s’arrête. Gold, dont j’ai écrit le contrat avant le code, contient les 22 features, les taux de fraude, les indicateurs et la performance du modèle. Feast vérifie que l’entraînement et la production lisent les mêmes features. Enfin, le graphe Neo4j et l’entrepôt PostgreSQL pour Superset.</aside>
+</section>
+
+<section class="slide m3" id="m3-dag" data-kind="main">
+<p class="sur">Partie M3 · Data Lake et batch · Manel</p>
+<h2>Chaque nuit à 2 h : le DAG Airflow</h2>
+<p class="chapeau">Une étape en échec arrête tout ce qui en dépend ; les autres branches continuent.</p>
+<div class="dag">
+<svg width="1664" height="520" viewBox="0 0 1664 520" aria-hidden="true">
+<defs><marker id="pg2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7D8896"/></marker></defs>
+<g fill="none" stroke="#7D8896" stroke-width="3">
+<path d="M220 260H268" marker-end="url(#pg2)"/><path d="M490 260H538" marker-end="url(#pg2)"/>
+<path d="M760 260H790M790 40V370"/>
+<path d="M790 40H818" marker-end="url(#pg2)"/><path d="M790 150H818" marker-end="url(#pg2)"/><path d="M790 260H818" marker-end="url(#pg2)"/><path d="M790 370H818" marker-end="url(#pg2)"/>
+<path d="M1040 370H1108" marker-end="url(#pg2)"/>
+<path d="M1220 410V480H1398" marker-end="url(#pg2)"/>
+<path d="M1040 260H1398" marker-end="url(#pg2)"/>
+<path d="M1220 330V260"/>
+</g>
+</svg>
+<div class="bx m3 anim d1" style="left:0;top:220px"><b>silver<i>M3</i></b><small>sans doublon</small></div>
+<div class="bx m3 anim d1" style="left:270px;top:220px"><b>qualité<i>M3</i></b><small>Great Expectations</small></div>
+<div class="bx m3 anim d2" style="left:540px;top:220px"><b>gold<i>M3</i></b><small>7 tables</small></div>
+<div class="bx m3 anim d3" style="left:820px;top:0"><b>entrepôt<i>M3</i></b><small>pour Superset</small></div>
+<div class="bx m3 anim d3" style="left:820px;top:110px"><b>graphe<i>M3</i></b><small>Neo4j</small></div>
+<div class="bx m3 anim d3" style="left:820px;top:220px"><b>profils<i>M3</i></b><small>vers Redis</small></div>
+<div class="bx m3 anim d3" style="left:820px;top:330px"><b>feast<i>M3</i></b><small>écart ≤ 0,1 %</small></div>
+<div class="bx m5 anim d4" style="left:1110px;top:330px"><b>entraînement<i>M5</i></b><small>+ seuils, MLflow</small></div>
+<div class="bx m5 anim d5" style="left:1400px;top:440px"><b>dérive<i>M5</i></b><small>Evidently</small></div>
+<div class="bx m3 anim d5" style="left:1400px;top:220px"><b>publication<i>M3</i></b><small>modèle servi</small></div>
+</div>
+<p class="note-bas">Jamais de modèle réentraîné sur des données qui n’ont pas passé les contrôles qualité ou l’écart Feast.</p>
+<aside>Chaque nuit à 2 heures, le DAG enchaîne tout sans intervention : Silver, puis les contrôles qualité, puis Gold. Gold alimente quatre branches : l’entrepôt pour Superset, le graphe Neo4j, les profils de cartes et les taux dans Redis, et Feast, qui vérifie l’écart entre entraînement et production. Si Feast est bon, le modèle de Karim est réentraîné, ses seuils recalculés, et la dérive mesurée. La publication vérifie enfin la version servie. Une étape en échec arrête tout ce qui en dépend : le modèle n’est jamais réentraîné sur des données douteuses.</aside>
+</section>
