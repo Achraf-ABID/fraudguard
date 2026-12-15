@@ -111,3 +111,20 @@ def test_profil_petit_serveur_tient_dans_un_serveur_2_coeurs():
         valeur = petit[nom][tas].lower()
         tas_go = float(valeur[:-1]) / (1024 if valeur.endswith("m") else 1)
         assert tas_go < _memoire(petit[nom]["ressources"]["limits"]["memory"]), nom
+
+
+def test_neo4j_ne_recoit_aucune_variable_neo4j_inconnue():
+    """L'image Neo4j lit chaque variable NEO4J_* comme un réglage : NEO4J_PASSWORD (réglage « password »
+    inconnu) l'empêche de démarrer. Seules NEO4J_AUTH et les réglages server_* sont permis."""
+    gabarit = (CHART / "templates" / "stockages.yaml").read_text(encoding="utf-8")
+    bloc = gabarit[gabarit.index('"nom" "neo4j"'):]
+    noms = re.findall(r'"name" "(NEO4J_[A-Za-z_]+)"', bloc)
+    assert noms and all(n == "NEO4J_AUTH" or n.startswith("NEO4J_server_") for n in noms), noms
+
+
+def test_sonde_mlflow_passe_le_controle_d_hote():
+    """MLflow (--allowed-hosts) refuse l'en-tête Host « IP-du-pod:5000 » envoyé par Kubernetes : la sonde
+    doit annoncer un hôte autorisé, sinon le pod n'est jamais prêt."""
+    gabarit = (CHART / "templates" / "stockages.yaml").read_text(encoding="utf-8")
+    bloc = gabarit[gabarit.index('"nom" "mlflow"'):gabarit.index('"nom" "neo4j"')]
+    assert '"--allowed-hosts"' in bloc and '"name" "Host" "value" "localhost"' in bloc

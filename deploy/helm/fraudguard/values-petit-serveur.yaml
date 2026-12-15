@@ -27,7 +27,7 @@ redis:
   ressources: { requests: { cpu: 25m, memory: 64Mi }, limits: { memory: 256Mi } }
 mongo:
   cacheGo: 0.25
-  ressources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 640Mi } }
+  ressources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 1Gi } }   # 640Mi : trop juste pour MLflow 3
 kafka:
   heap: 512m
   ressources: { requests: { cpu: 200m, memory: 640Mi }, limits: { memory: 1Gi } }
@@ -36,7 +36,7 @@ schemaRegistry:
   ressources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 448Mi } }
 mlflow:
   workers: 1
-  ressources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 640Mi } }
+  ressources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 1Gi } }   # 640Mi : trop juste pour MLflow 3
 neo4j:
   heap: 512M
   pagecache: 256M

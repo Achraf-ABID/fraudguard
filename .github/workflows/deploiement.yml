@@ -195,3 +195,17 @@ jobs:
           done
           kubectl -n fraudguard get pods
           exit 1
+      - name: Diagnostic (en cas d'échec)
+        # Ce qu'il faut pour comprendre un échec sans se connecter au serveur. N'affiche aucun secret :
+        # describe montre les références secretKeyRef, jamais les valeurs ; les journaux n'en contiennent pas.
+        if: failure() && steps.pret.outputs.ok == 'true'
+        run: |
+          kubectl -n fraudguard get pods -o wide || true
+          kubectl -n fraudguard get events --sort-by=.lastTimestamp | tail -30 || true
+          for pod in $(kubectl -n fraudguard get pods -o jsonpath='{range .items[*]}{.metadata.name}{" "}{range .status.containerStatuses[*]}{.ready}{end}{"\n"}{end}' | awk '$2 != "true" {print $1}'); do
+            echo "::group::$pod"
+            kubectl -n fraudguard describe pod "$pod" | sed -n '/^State:/,/^Ready:/p;/^    State:/,/^    Ready:/p;/^Events:/,$p' || true
+            echo "--- journal"; kubectl -n fraudguard logs "$pod" --tail=40 --all-containers || true
+            echo "--- journal du démarrage précédent"; kubectl -n fraudguard logs "$pod" --tail=40 --all-containers --previous 2>/dev/null || true
+            echo "::endgroup::"
+          done
