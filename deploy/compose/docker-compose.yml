@@ -128,6 +128,8 @@ services:
     container_name: fg-mlflow
     ports:
       - "5000:5000"
+    environment:
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"   # pas de processus « jobs » GenAI (inutiles, gourmands)
     command: >-
       mlflow server --host 0.0.0.0 --port 5000 --workers 2
       --backend-store-uri sqlite:////mlflow/mlflow.db

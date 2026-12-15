@@ -203,3 +203,39 @@ def test_grafana_publique_prometheus_non():
     ingress = (CHART / "templates" / "ingress.yaml").read_text(encoding="utf-8")
     assert "grafana.%s" in ingress
     assert "prometheus" not in re.sub(r"#.*", "", ingress)  # Prometheus reste interne
+
+
+# ------------------------------------------------------------ consommateur : cluster neuf (M2-13)
+
+
+class ConsommateurSansTopic:
+    def __init__(self, code: int) -> None:
+        self.code, self.appels = code, 0
+
+    def poll(self, delai: float):
+        from confluent_kafka import KafkaError
+        from confluent_kafka.error import ConsumeError
+
+        self.appels += 1
+        raise ConsumeError(KafkaError(self.code))
+
+
+def test_consommateur_attend_le_topic_au_lieu_de_planter(capsys):
+    """Sur un cluster neuf, « transactions » n'existe pas encore : le pod redémarrait en boucle."""
+    confluent_kafka = pytest.importorskip("confluent_kafka")
+    from api.consumer import lire_message
+
+    vus: set[int] = set()
+    faux = ConsommateurSansTopic(confluent_kafka.KafkaError.UNKNOWN_TOPIC_OR_PART)
+    assert lire_message(faux, vus, attente=0) is None
+    assert lire_message(faux, vus, attente=0) is None
+    assert capsys.readouterr().err.count("pas encore créé") == 1  # signalé une seule fois
+
+
+def test_consommateur_ignore_un_message_illisible(capsys):
+    confluent_kafka = pytest.importorskip("confluent_kafka")
+    from api.consumer import lire_message
+
+    faux = ConsommateurSansTopic(confluent_kafka.KafkaError._VALUE_DESERIALIZATION)
+    assert lire_message(faux, set(), attente=0) is None
+    assert "illisible" in capsys.readouterr().err

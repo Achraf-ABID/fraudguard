@@ -128,3 +128,5 @@ def test_sonde_mlflow_passe_le_controle_d_hote():
     gabarit = (CHART / "templates" / "stockages.yaml").read_text(encoding="utf-8")
     bloc = gabarit[gabarit.index('"nom" "mlflow"'):gabarit.index('"nom" "neo4j"')]
     assert '"--allowed-hosts"' in bloc and '"name" "Host" "value" "localhost"' in bloc
+    # et sans les processus « jobs » de MLflow 3, qui le faisaient tuer faute de mémoire (OOMKilled)
+    assert '"MLFLOW_SERVER_ENABLE_JOB_EXECUTION" "value" "false"' in bloc

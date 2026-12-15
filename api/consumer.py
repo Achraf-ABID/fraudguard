@@ -63,6 +63,31 @@ class Latences:
         return f"{self.total} transactions traitées — latence p95 {p95:.1f} ms"
 
 
+def lire_message(consommateur, deja_signale: set[int], attente: float = 5.0):
+    """poll() sans jamais arrêter le consommateur sur une erreur de lecture.
+
+    DeserializingConsumer.poll lève ConsumeError au lieu de renvoyer le message en erreur. Cas
+    typique d'un cluster neuf : le topic « transactions » n'existe pas tant qu'aucun paiement n'a
+    été produit (UNKNOWN_TOPIC_OR_PART) ; on attend au lieu de redémarrer en boucle. Chaque type
+    d'erreur n'est affiché qu'une fois, pour ne pas noyer le journal.
+    """
+    from confluent_kafka import KafkaError
+    from confluent_kafka.error import ConsumeError
+
+    try:
+        return consommateur.poll(1.0)
+    except ConsumeError as exc:
+        if exc.code not in deja_signale:
+            deja_signale.add(exc.code)
+            if exc.code == KafkaError.UNKNOWN_TOPIC_OR_PART:
+                print("Topic « transactions » pas encore créé : en attente du premier paiement", file=sys.stderr)
+            else:
+                print(f"Message illisible ignoré : {exc}", file=sys.stderr)
+        if exc.code == KafkaError.UNKNOWN_TOPIC_OR_PART:
+            time.sleep(attente)
+        return None
+
+
 def main() -> int:  # pragma: no cover - nécessite Kafka
     from confluent_kafka import (
         DeserializingConsumer,
@@ -124,13 +149,14 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
         journal = Mongo()
         journal.creer_index()
     print(f"En écoute sur « transactions » ({bootstrap}), modèle {modele.version}, seuils {seuils}")
+    deja_signale: set[int] = set()
     try:
         while True:
             try:
                 retard.mettre_a_jour([(tp.topic, tp.partition) for tp in consommateur.assignment()])
             except KafkaException as exc:  # la supervision ne doit jamais arrêter les décisions
                 print(f"Retard Kafka non mesuré : {exc}", file=sys.stderr)
-            msg = consommateur.poll(1.0)
+            msg = lire_message(consommateur, deja_signale)
             if msg is None:
                 continue
             if msg.error():

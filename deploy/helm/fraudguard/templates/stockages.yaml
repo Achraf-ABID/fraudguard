@@ -63,8 +63,11 @@
   "sonde" (dict "httpGet" (dict "path" "/subjects" "port" 8081) "periodSeconds" 10)) }}
 ---
 # ------------------------------------------------------------ MLflow : registre des modèles (M5), lu par /score
+# MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false : sinon MLflow 3 lance au démarrage un processus Python par type de
+# tâche GenAI (évaluations, optimisation de prompts) que FraudGuard n'utilise pas, et dépasse 1 Gi (OOMKilled).
 {{ include "fg.stockage" (dict "racine" . "nom" "mlflow" "config" $v.mlflow "chemin" "/mlflow"
   "ports" (list (dict "nom" "http" "port" 5000))
+  "env" (list (dict "name" "MLFLOW_SERVER_ENABLE_JOB_EXECUTION" "value" "false"))
   "args" (list "mlflow" "server" "--host" "0.0.0.0" "--port" "5000" "--workers" (toString $v.mlflow.workers)
     "--backend-store-uri" "sqlite:////mlflow/mlflow.db" "--artifacts-destination" "/mlflow/artifacts" "--serve-artifacts"
     "--allowed-hosts" "localhost:*,127.0.0.1:*,mlflow:5000,mlflow")
