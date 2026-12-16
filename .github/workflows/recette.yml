@@ -1,0 +1,39 @@
+# Recette du site en ligne (M2-15) : chaque règle de l'API vérifiée sur le vrai serveur, rôle par rôle.
+#   Actions → « recette » → Run workflow. Le rapport s'affiche dans le résumé du run.
+# Rien n'est effacé ni modifié (tests/recette/recette_en_ligne.py). À relancer avant d'envoyer le lien et avant
+# la soutenance. Mots de passe : secrets RECETTE_MDP_* s'ils existent (après changement dans Keycloak),
+# sinon ceux de démonstration du realm.
+name: recette
+
+on:
+  push:   # TEMPORAIRE : essai de la branche, retiré avant la fusion
+    branches: [feature/M2-15-recette-en-ligne]
+  workflow_dispatch:
+  workflow_run:            # après chaque déploiement réussi sur main
+    workflows: [deploiement]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  recette:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Recette
+        env:
+          FRAUDGUARD_DOMAINE: ${{ vars.FRAUDGUARD_DOMAINE }}
+          MDP_TESTEUR: ${{ secrets.RECETTE_MDP_TESTEUR }}
+          MDP_ANALYSTE: ${{ secrets.RECETTE_MDP_ANALYSTE }}
+          MDP_SUPERVISEUR: ${{ secrets.RECETTE_MDP_SUPERVISEUR }}
+          MDP_ADMIN: ${{ secrets.RECETTE_MDP_ADMIN }}
+        run: |
+          if [ -z "$FRAUDGUARD_DOMAINE" ]; then echo "::notice::Pas de serveur configuré : recette ignorée"; exit 0; fi
+          python -m tests.recette.recette_en_ligne --sortie "$GITHUB_STEP_SUMMARY"
