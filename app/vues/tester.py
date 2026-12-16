@@ -15,8 +15,12 @@ from app.client import ApiError
 
 session.exiger("testeur")
 api = session.api()
-design.entete("flask", "Tester un paiement", "Le paiement part vers l'API comme s'il venait de Kafka. "
-              "Au-dessus du seuil, une alerte est créée.", "ciel")
+# POST /score ne publie pas dans Kafka : sur la vraie plateforme, seul le flux « decisions » crée des alertes (M4-04)
+design.entete("flask", "Tester un paiement",
+              "Mode démo : une règle simple note le paiement. Au-dessus du seuil, une alerte est créée."
+              if session.config().demo else
+              "Le paiement est noté par le même modèle que le flux réel. C'est un test : il ne crée pas d'alerte.",
+              "ciel")
 
 formulaire, resultat = st.columns([1, 1], gap="medium")
 
