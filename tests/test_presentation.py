@@ -45,6 +45,22 @@ def test_chaque_page_cachee_est_atteignable():
             assert ident in cibles, f"{ident} : aucun clic n'y mène"
 
 
+def test_chaque_choix_a_son_panneau():
+    """Dans une slide, chaque élément cliquable data-var montre un panneau data-g, et inversement."""
+    for section in re.findall(r'<section class="slide.*?</section>', HTML, flags=re.DOTALL):
+        choix = set(re.findall(r'data-var="([^"]+)"', section))
+        panneaux = set(re.findall(r'data-g="([^"]+)"', section))
+        assert choix == panneaux, (choix ^ panneaux)
+        assert len(re.findall(r'class="[^"]*\bchoisie\b', section)) == (1 if choix else 0)
+
+
+def test_chaque_image_s_agrandit():
+    """La loupe agrandit les .fig : chaque image doit être dans un <div class="fig">."""
+    for m in re.finditer(r"<img ", HTML):
+        avant = HTML[: m.start()]
+        assert avant.rfind('<div class="fig') > avant.rfind("</div>"), HTML[m.start(): m.start() + 80]
+
+
 def test_images_integrees_et_decrites():
     assert "{{" not in HTML
     for balise in re.findall(r"<img [^>]*>", HTML):
