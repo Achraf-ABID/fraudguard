@@ -4,6 +4,18 @@ Détection de fraude carte bancaire en temps réel — POC de chaîne de donnée
 
 Une transaction est rejouée par le simulateur dans Kafka, scorée par l'API (`/score`, features Redis + modèle MLflow), archivée dans le Data Lake S3 (Bronze → Silver → Gold) et affichée dans le site web et les tableaux de bord.
 
+## Démo en ligne
+
+| | Adresse |
+| --- | --- |
+| Site | https://fraudguard.74-152-68-169.sslip.io |
+| API (documentation interactive) | https://api.fraudguard.74-152-68-169.sslip.io/docs |
+| Supervision (Grafana, lecture sans compte) | https://grafana.fraudguard.74-152-68-169.sslip.io |
+| Version de secours (sans le cluster, M4-16) | https://marouaamiri-fraudguard-appmain-featurem4-16-version-de-s-sv4eb4.streamlit.app |
+
+Données fictives (jeu Sparkov). Comptes : fournis avec le lien. Hébergement : Azure (k3s, HTTPS Let's Encrypt),
+déployé par GitHub Actions à chaque fusion sur `main` ; état vérifié par le workflow « recette » (`deploy/k8s/README.md`).
+
 ## Équipe
 
 | Rôle | Membre | Périmètre |

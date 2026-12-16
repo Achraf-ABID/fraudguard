@@ -6,8 +6,6 @@
 name: recette
 
 on:
-  push:   # TEMPORAIRE : essai de la branche, retiré avant la fusion
-    branches: [feature/M2-15-recette-en-ligne]
   workflow_dispatch:
   workflow_run:            # après chaque déploiement réussi sur main
     workflows: [deploiement]

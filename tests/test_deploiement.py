@@ -143,3 +143,15 @@ def test_amorcage_utilise_les_memes_reglages_que_le_deploiement():
         assert f"secrets.{secret}" in deploiement, secret
     for module in ("oltp.seed_clients", "api.amorcer_redis", "ml.donnees", "ml.train", "ml.seuils"):
         assert (RACINE / (module.replace(".", "/") + ".py")).exists(), module
+
+
+def test_recette_en_ligne_sans_action_destructive():
+    """La recette tourne sur le vrai serveur : jamais d'effacement, de seuils modifiés ni de carte bloquée."""
+    from tests.recette import recette_en_ligne as r
+
+    texte = (RACINE / "tests" / "recette" / "recette_en_ligne.py").read_text(encoding="utf-8")
+    assert "/erase" not in texte and "/block" not in texte
+    assert re.findall(r'"PUT", f"\{self\.api\}/config/thresholds", "(\w+)"', texte) == ["analyste"]  # 403 attendu
+    assert set(r.mots_de_passe_demo()) == set(r.COMPTES)
+    flux = yaml.safe_load((RACINE / ".github" / "workflows" / "recette.yml").read_text(encoding="utf-8"))
+    assert set(flux.get("on", flux.get(True))) == {"workflow_dispatch", "workflow_run"}
