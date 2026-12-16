@@ -60,3 +60,12 @@ def test_guide_sans_mot_de_passe():
     """Les mots de passe restent dans deploy/keycloak/README.md (local) ou chez l'équipe (en ligne)."""
     guide = (RACINE / "docs/guide-de-test.md").read_text(encoding="utf-8")
     assert "-demo`" not in guide
+
+
+def test_guide_present_dans_l_image_du_site():
+    """La page lit docs/guide-de-test.md : sans ces deux lignes, elle plante en ligne (docs/ est exclu de l'image)."""
+    dockerfile = (RACINE / "deploy/docker/app.Dockerfile").read_text(encoding="utf-8")
+    assert "COPY docs/guide-de-test.md docs/guide-de-test.md" in dockerfile
+    ignores = (RACINE / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "docs/" not in ignores  # un dossier exclu en entier
+    assert ignores.index("docs/*") < ignores.index("!docs/guide-de-test.md")
