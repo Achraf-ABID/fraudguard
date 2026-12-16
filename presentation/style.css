@@ -371,3 +371,11 @@ th{color:var(--encre);font-weight:600}
 @keyframes pop{from{transform:scale(0)}}
 .fin h1{font-size:150px}
 .fin h1,.fin .sous-titre{position:relative;z-index:1}
+
+/* Conclusion : 3 leçons, chacune avec sa preuve */
+.lecons{display:flex;flex-direction:column;gap:30px;margin-top:56px}
+.lecon{display:grid;grid-template-columns:96px 1fr 420px;gap:28px;align-items:center;background:var(--carte);border:2px solid var(--bord);border-left:8px solid var(--accent);border-radius:0 16px 16px 0;padding:24px 30px}
+.lecon>i{font-style:normal;font-family:var(--titre);font-size:72px;font-weight:700;line-height:1;color:var(--accent);text-align:center}
+.lecon h3{font-size:33px;line-height:1.2;color:var(--encre)}
+.lecon p{font-size:23px;line-height:1.4;color:var(--texte);margin-top:8px}
+.lecon .preuve{align-self:stretch;display:flex;align-items:center;background:var(--accent-clair);border-radius:12px;padding:14px 20px;font-size:20px;line-height:1.4;font-weight:600;color:var(--accent)}

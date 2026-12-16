@@ -34,6 +34,7 @@ Chacun modifie **son fichier seulement** : pas de conflit entre nous.
 | `parties/m3-manel.html` | M3 | `m3-role`, `m3-dag` |
 | `parties/m4-maroua.html` | M4 | `m4-role`, `m4-pages` |
 | `parties/m5-karim.html` | M5 | `m5-contexte`, `m5-archi` et 11 pages de détail |
+| `parties/y-conclusion.html` | toute l'équipe | `conclusion` : 3 leçons du projet, avec leur preuve |
 | `parties/z-merci.html` | toute l'équipe | `merci` : dernière slide, logo animé |
 
 Les slides s'affichent dans l'ordre des fichiers, puis dans l'ordre du fichier. Les textes de M1 à M4 ont été

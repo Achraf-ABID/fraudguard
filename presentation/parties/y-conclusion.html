@@ -1,0 +1,11 @@
+<!-- Conclusion · toute l'équipe : 3 leçons du projet, juste avant « Merci ». Règles dans presentation/README.md. -->
+<section class="slide" id="conclusion" data-kind="main">
+<p class="sur">Conclusion · toute l’équipe</p>
+<h2>Ce que nous retenons</h2>
+<div class="lecons">
+<div class="lecon anim d1"><i>1</i><div><h3>Peu de fraudes : il faut bien choisir sa mesure</h3><p>Un modèle qui répond toujours « pas de fraude » a raison 99,5 % du temps, mais il ne sert à rien. Nous avons compté les fraudes trouvées et l’argent perdu.</p></div><span class="preuve">99,5 % des fraudes trouvées, contre 67 % avant · les erreurs coûtent 62 % de moins</span></div>
+<div class="lecon anim d2"><i>2</i><div><h3>Le modèle doit voir la même chose qu’à l’entraînement</h3><p>Il n’utilise que le passé de la carte, et l’API fait exactement le même calcul que pendant l’apprentissage.</p></div><span class="preuve">Aucune différence sur 50 544 paiements · résultats stables chaque mois, de juin à décembre</span></div>
+<div class="lecon anim d3"><i>3</i><div><h3>Il faut tester le système en vrai</h3><p>Le modèle décide en moins d’une milliseconde : ce qui ralentit, c’est la machine. Seul un test sur le vrai serveur dit si tout tient.</p></div><span class="preuve">548 paiements par seconde sur un petit PC de test, 361 avec Redis</span></div>
+</div>
+<aside>Trois choses à retenir. Un : quand il y a très peu de fraudes, il faut bien choisir comment on mesure. Un modèle qui dit toujours « pas de fraude » a raison 99,5 % du temps, mais il ne sert à rien. Nous avons donc compté les fraudes trouvées et l’argent perdu : 99,5 % des fraudes trouvées, et des erreurs qui coûtent 62 % de moins. Deux : le modèle doit voir la même chose qu’à l’entraînement. Il n’utilise que le passé de la carte, et l’API fait le même calcul : aucune différence sur 50 544 paiements, et des résultats stables chaque mois. Trois : il faut tester le système en vrai. Le modèle décide en moins d’une milliseconde ; ce qui ralentit, c’est la machine. Seul un test sur le vrai serveur dit si tout tient.</aside>
+</section>
