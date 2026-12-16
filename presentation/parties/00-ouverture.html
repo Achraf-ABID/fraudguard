@@ -1,6 +1,17 @@
 <!-- Ouverture commune : couverture et architecture de l’équipe. Modifier librement ; règles dans presentation/README.md. -->
 
 <section class="slide couverture" id="cover" data-kind="main">
+<svg class="logo-app anim d1" viewBox="0 0 200 220" role="img" aria-label="Logo FraudGuard : un bouclier qui protège une carte bancaire">
+<defs><linearGradient id="fg-bouclier" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A8FDB"/><stop offset="1" stop-color="#1D4F8F"/></linearGradient></defs>
+<path d="M100 10L178 40V104C178 154 144 192 100 210C56 192 22 154 22 104V40Z" fill="url(#fg-bouclier)" stroke="#8FB4E3" stroke-width="5" stroke-linejoin="round"/>
+<path d="M100 28L162 52V104C162 143 136 174 100 190" fill="none" stroke="#FFFFFF" stroke-opacity=".18" stroke-width="4" stroke-linecap="round"/>
+<rect x="50" y="78" width="100" height="66" rx="10" fill="#F7F7F4"/>
+<rect x="50" y="92" width="100" height="13" fill="#14213D"/>
+<rect x="62" y="116" width="20" height="15" rx="3" fill="#E0B44B"/>
+<path d="M92 124H118" stroke="#9AA4B1" stroke-width="5" stroke-linecap="round"/>
+<circle cx="146" cy="146" r="24" fill="#2F9E5B" stroke="#14213D" stroke-width="5"/>
+<path d="M135 146L143 154L158 138" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
 <div>
 <p class="sur">Projet M2 IMSD · NoSQL et systèmes distribués</p>
 <h1>FraudGuard</h1>
@@ -8,15 +19,15 @@
 </div>
 <div>
 <div class="equipe">
-<div role="button" tabindex="0" data-go="m1-role" class="membre anim d1"><p>M1</p><h3>Elyas</h3><p>Ingestion et base clients</p></div>
-<div role="button" tabindex="0" data-go="m2-role" class="membre anim d2"><p>M2</p><h3>Achraf</h3><p>API, sécurité, plateforme</p></div>
-<div role="button" tabindex="0" data-go="m3-role" class="membre anim d3"><p>M3</p><h3>Manel</h3><p>Data Lake et batch</p></div>
-<div role="button" tabindex="0" data-go="m4-role" class="membre anim d4"><p>M4</p><h3>Marwa</h3><p>Site web et analytique</p></div>
-<div role="button" tabindex="0" data-go="m5-contexte" class="membre anim d5"><p>M5</p><h3>Karim</h3><p>Data science</p></div>
+<div role="button" tabindex="0" data-go="m1-role" class="membre anim d1"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h26M6 24h32M6 34h22"/><path d="M28 9l6 5-6 5M34 19l6 5-6 5M24 29l6 5-6 5"/></svg><p>M1</p><h3>Elyas</h3><p>Ingestion et base clients</p><div class="outils"><span>Kafka</span><span>Avro</span><span>PostgreSQL</span><span>Locust</span></div></div>
+<div role="button" tabindex="0" data-go="m2-role" class="membre anim d2"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="7" width="36" height="14" rx="3"/><rect x="6" y="27" width="36" height="14" rx="3"/><path d="M13 14h.01M13 34h.01M20 14h14M20 34h14"/></svg><p>M2</p><h3>Achraf</h3><p>API, sécurité, plateforme</p><div class="outils"><span>FastAPI</span><span>Keycloak</span><span>Redis</span><span>Kubernetes</span><span>Grafana</span></div></div>
+<div role="button" tabindex="0" data-go="m3-role" class="membre anim d3"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 8l17 8-17 8-17-8z"/><path d="M7 24l17 8 17-8"/><path d="M7 32l17 8 17-8"/></svg><p>M3</p><h3>Manel</h3><p>Data Lake et batch</p><div class="outils"><span>Spark</span><span>Airflow</span><span>S3</span><span>Great Expectations</span></div></div>
+<div role="button" tabindex="0" data-go="m4-role" class="membre anim d4"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="38" height="30" rx="4"/><path d="M5 16h38"/><path d="M14 32v-8M22 32V22M30 32v-5M38 32V20"/></svg><p>M4</p><h3>Maroua</h3><p>Site web et analytique</p><div class="outils"><span>Streamlit</span><span>Superset</span><span>MongoDB</span></div></div>
+<div role="button" tabindex="0" data-go="m5-contexte" class="membre anim d5"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="9" r="4"/><circle cx="12" cy="28" r="4"/><circle cx="36" cy="28" r="4"/><circle cx="28" cy="42" r="3"/><circle cx="44" cy="42" r="3"/><path d="M21.5 12.5L14 24.5M26.5 12.5L34 24.5M34 31.5L29.5 39.5M38 31.5L42.5 39.5"/></svg><p>M5</p><h3>Karim</h3><p>Data science</p><div class="outils"><span>LightGBM</span><span>SHAP</span><span>MLflow</span><span>Evidently</span></div></div>
 </div>
 <p class="aide" style="margin-top:40px">Flèches pour avancer · clic sur un membre ou un élément pour y aller · Entrée ou Échap pour revenir · F plein écran · N notes</p>
 </div>
-<aside>Couverture de l’équipe. Chaque membre présente ensuite sa partie, de M1 à M5.</aside>
+<aside>Couverture de l’équipe. Sous chaque membre, ses principaux outils. Chaque membre présente ensuite sa partie, de M1 à M5.</aside>
 </section>
 
 <section class="slide" id="equipe-archi" data-kind="main">
@@ -26,7 +37,7 @@
 <span class="chip m1" role="button" tabindex="0" data-go="m1-role"><i>M1</i>Elyas · ingestion</span>
 <span class="chip m2" role="button" tabindex="0" data-go="m2-role"><i>M2</i>Achraf · API et plateforme</span>
 <span class="chip m3" role="button" tabindex="0" data-go="m3-role"><i>M3</i>Manel · Data Lake</span>
-<span class="chip m4" role="button" tabindex="0" data-go="m4-role"><i>M4</i>Marwa · site web</span>
+<span class="chip m4" role="button" tabindex="0" data-go="m4-role"><i>M4</i>Maroua · site web</span>
 <span class="chip m5" role="button" tabindex="0" data-go="m5-contexte"><i>M5</i>Karim · data science</span>
 </div>
 <div class="global">
@@ -69,5 +80,5 @@
 <div class="bx m3" role="button" tabindex="0" data-go="m3-role" style="left:1440px;top:410px"><b>Entrepôt<i>M3</i></b><small>et graphe Neo4j</small></div>
 <div class="bande m2" role="button" tabindex="0" data-go="m2-role"><i style="font-style:normal;padding:2px 10px;border-radius:999px;background:var(--c);color:#fff;font-weight:600;font-size:20px">M2</i>Plateforme : Docker, Helm, k3s, HTTPS · CI : lint et tests à chaque pull request (58 fusionnées)</div>
 </div>
-<aside>Voici toute la chaîne, et qui a construit chaque pièce. En haut, le temps réel : le simulateur d’Elyas rejoue Sparkov dans Kafka, l’API d’Achraf décide pour chaque paiement, les décisions repartent dans Kafka, le service de Marwa crée les alertes dans MongoDB et le site les affiche. Au milieu, l’état et la sécurité : la base clients chiffrée, Redis pour l’historique des cartes, MLflow pour le modèle de Karim, Keycloak pour les rôles. En bas, ce qui tourne chaque nuit dans le DAG de Manel : Bronze, Silver, Gold, puis l’entraînement et l’entrepôt pour Superset. Un clic sur un bloc ouvre la partie de son auteur.</aside>
+<aside>Voici toute la chaîne, et qui a construit chaque pièce. En haut, le temps réel : le simulateur d’Elyas rejoue Sparkov dans Kafka, l’API d’Achraf décide pour chaque paiement, les décisions repartent dans Kafka, le service de Maroua crée les alertes dans MongoDB et le site les affiche. Au milieu, l’état et la sécurité : la base clients chiffrée, Redis pour l’historique des cartes, MLflow pour le modèle de Karim, Keycloak pour les rôles. En bas, ce qui tourne chaque nuit dans le DAG de Manel : Bronze, Silver, Gold, puis l’entraînement et l’entrepôt pour Superset. Un clic sur un bloc ouvre la partie de son auteur.</aside>
 </section>
