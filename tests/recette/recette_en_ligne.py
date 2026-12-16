@@ -169,8 +169,9 @@ class Recette:
         trace = [x for x in lignes if x.get("motif") == MOTIF]
         self.noter(p, "chaque fiche consultée est dans l'audit, avec son motif", len(trace) >= 3,
                    f"{len(trace)} ligne(s) « {MOTIF} »")
+        ips = sorted({str(x.get("ip")) for x in trace})
         self.noter(p, "l'audit garde l'IP réelle (derrière Traefik)",
-                   bool(trace) and all(x.get("ip") and not str(x["ip"]).startswith("10.") for x in trace))
+                   bool(trace) and all(ip != "None" and not ip.startswith("10.") for ip in ips), ", ".join(ips))
         code, s, _ = self.get("/config/thresholds", "superviseur")
         self.noter(p, "seuils lisibles (superviseur)", code == 200, json.dumps(s)[:120] if code == 200 else f"HTTP {code}")
         code, _, _ = self.http("PUT", f"{self.api}/config/thresholds", "analyste",
@@ -197,7 +198,7 @@ class Recette:
         if "testeur" not in self.jetons:
             return
         latences, decisions = [], {}
-        for i in range(30):
+        for i in range(53):  # 3 appels d'échauffement, puis 50 mesurés
             tx = {"transaction_id": f"recette-{uuid.uuid4().hex}", "card_id": f"recette-{uuid.uuid4().hex[:12]}",
                   "event_time": int(time.time() * 1000), "amount": 25.0 + i, "category": "grocery_pos",
                   "merchant": "fraud_Kirlin and Sons", "merch_lat": 36.0, "merch_long": -82.0,
@@ -206,12 +207,14 @@ class Recette:
             if code != 200 or not isinstance(r, dict):
                 self.noter(p, "POST /score répond", False, f"HTTP {code}")
                 return
-            latences.append(r["latence_ms"])
+            if i >= 3:
+                latences.append(r["latence_ms"])
             decisions[r["decision"]] = decisions.get(r["decision"], 0) + 1
         self.noter(p, "réponse complète : décision, score, 3 raisons, version du modèle",
                    len(r["raisons"]) == 3 and "model_version" in r, r["model_version"])
-        p95 = statistics.quantiles(latences, n=20)[-1]
-        self.noter(p, "latence p95 dans l'API < 200 ms (objectif M1-08)", p95 < 200, f"p95 {p95:.1f} ms sur 30 appels")
+        p50, p95 = statistics.median(latences), statistics.quantiles(latences, n=20)[-1]
+        self.noter(p, "latence p95 dans l'API < 200 ms (objectif M1-08)", p95 < 200,
+                   f"p50 {p50:.0f} ms · p95 {p95:.0f} ms · max {max(latences):.0f} ms sur 50 appels")
         self.noter(p, "carte inconnue (sans historique) : décision", None if decisions.get("refuser") else True,
                    f"{decisions} — refus attendu tant que le modèle n'a pas appris les cartes neuves (M5)")
 

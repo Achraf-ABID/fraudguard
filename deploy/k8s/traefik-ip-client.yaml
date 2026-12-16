@@ -1,0 +1,14 @@
+# Traefik (fourni par k3s) garde l'IP réelle du client (M2-10 : l'audit doit noter qui consulte, depuis où).
+# Par défaut, le répartiteur de k3s (ServiceLB) remplace l'adresse source par une adresse interne 10.42.x :
+# Traefik transmet alors cette adresse dans X-Forwarded-For, et l'audit n'a plus l'IP de l'utilisateur.
+# Appliqué par le workflow de déploiement (idempotent) ; k3s redéploie Traefik (coupure de quelques secondes).
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local
