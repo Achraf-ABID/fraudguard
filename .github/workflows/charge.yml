@@ -1,3 +1,4 @@
+# Mesure finale avec le modèle champion (16/12)
 # =====================================================================
 #  Test de charge de /score sur le déploiement (M1-08), lancé depuis GitHub.
 #  Locust tourne sur une machine GitHub, donc hors du cluster, comme le demande tests/load/README.md.
