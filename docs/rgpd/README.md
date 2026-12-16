@@ -1,6 +1,6 @@
 # RGPD — FraudGuard
 
-Dossier tenu par M4 (Marwa) et M2 (Achraf). Il décrit comment FraudGuard traite les données
+Dossier tenu par M4 (Maroua) et M2 (Achraf). Il décrit comment FraudGuard traite les données
 personnelles et comment le code respecte le RGPD.
 
 Contexte : FraudGuard est un POC universitaire. Les données utilisées (Sparkov) sont entièrement

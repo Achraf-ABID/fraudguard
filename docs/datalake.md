@@ -1,6 +1,6 @@
 # Data Lake : contrat des tables Gold (M3-02)
 
-Responsable : M3 (Manel). Relecture : M4 (Marwa, tableaux de bord) et M5 (Karim, features).
+Responsable : M3 (Manel). Relecture : M4 (Maroua, tableaux de bord) et M5 (Karim, features).
 Ce document fixe **ce que contient Gold** avant d'écrire le code (M3-05). Toute colonne ajoutée,
 retirée ou renommée passe par une pull request qui modifie ce document.
 
