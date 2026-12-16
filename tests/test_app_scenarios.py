@@ -15,6 +15,7 @@ from ml.scenarios import SCENARIOS, construire
 
 def test_cinq_scenarios_affichables():
     """Chaque scénario a ce que la page affiche : titre, texte, icône Flaticon du menu et teinte du site."""
+    pytest.importorskip("streamlit", reason="app/design.py dessine le site ; la CI n'installe pas Streamlit")
     from app.design import TEINTES
 
     assert len(SCENARIOS) == 5
