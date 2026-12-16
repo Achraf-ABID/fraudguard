@@ -104,7 +104,9 @@ jobs:
           kubectl -n "$NS" get pods
           for t in postgres:15432:5432 redis:16379:6379 mlflow:15000:5000; do
             IFS=: read -r svc local distant <<< "$t"
-            nohup kubectl -n "$NS" port-forward "svc/$svc" "$local:$distant" > "/tmp/tunnel-$svc.log" 2>&1 &
+            # relancé s'il tombe (pod redémarré, coupure) : l'entraînement dure plus de 20 min
+            nohup bash -c "while true; do kubectl -n $NS port-forward svc/$svc $local:$distant; echo \"tunnel $svc relancé \$(date +%T)\"; sleep 2; done" \
+              > "/tmp/tunnel-$svc.log" 2>&1 &
           done
           for port in 15432 16379 15000; do
             for i in $(seq 1 30); do nc -z localhost "$port" && break; sleep 2; done
@@ -132,6 +134,15 @@ jobs:
           path: ml/resultats/
           if-no-files-found: ignore
 
+      - name: Diagnostic (en cas d'échec)
+        if: failure()
+        run: |
+          kubectl -n "$NS" get pods || true
+          kubectl -n "$NS" describe pod mlflow-0 | sed -n '/^    State:/,/^    Ready:/p;/^Events:/,$p' || true
+          echo "--- journal MLflow"; kubectl -n "$NS" logs mlflow-0 --tail=40 || true
+          echo "--- démarrage précédent"; kubectl -n "$NS" logs mlflow-0 --previous --tail=40 2>/dev/null || true
+          for f in /tmp/tunnel-*.log; do echo "--- $f"; tail -20 "$f"; done
+
       - name: Recharger l'API et le consommateur
         run: |
           kubectl -n "$NS" rollout restart deploy/api deploy/consommateur-score
@@ -153,4 +164,4 @@ jobs:
 
       - name: Fermer les tunnels
         if: always()
-        run: pkill -f "kubectl.*port-forward" || true
+        run: pkill -f "port-forward" || true
