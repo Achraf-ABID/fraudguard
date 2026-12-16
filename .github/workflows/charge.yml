@@ -1,0 +1,76 @@
+# =====================================================================
+#  Test de charge de /score sur le déploiement (M1-08), lancé depuis GitHub.
+#  Locust tourne sur une machine GitHub, donc hors du cluster, comme le demande tests/load/README.md.
+#  Se lance tout seul quand ce fichier est poussé sur une autre branche que main,
+#  ou à la main : Actions → « Test de charge (M1-08) » → Run workflow.
+#  Résultat : le tableau OK / ÉCHEC dans le résumé du run, et les fichiers CSV en artefact.
+# =====================================================================
+name: Test de charge (M1-08)
+
+on:
+  workflow_dispatch:
+    inputs:
+      duree:
+        description: "Durée du test (ex. 3m)"
+        default: "3m"
+      utilisateurs:
+        description: "Banques virtuelles, 10 paiements/s chacune (60 = 600/s demandés)"
+        default: "60"
+  push:
+    branches-ignore: [main]
+    paths: [".github/workflows/charge.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  charge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOMAINE: ${{ vars.FRAUDGUARD_DOMAINE }}
+      FG_UTILISATEUR: testeur
+      # Compte de démonstration du realm (deploy/keycloak) ; s'il a été changé, mettre le nouveau
+      # mot de passe dans le secret FG_MOT_DE_PASSE_TESTEUR.
+      FG_MOT_DE_PASSE: ${{ secrets.FG_MOT_DE_PASSE_TESTEUR || 'testeur-demo' }}
+      DUREE: ${{ inputs.duree || '3m' }}
+      UTILISATEURS: ${{ inputs.utilisateurs || '60' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Installer Locust
+        run: pip install locust
+      - name: Vérifier que l'API répond
+        run: |
+          if [ -z "$DOMAINE" ]; then echo "::error::variable FRAUDGUARD_DOMAINE absente"; exit 1; fi
+          curl -fsS "https://api.$DOMAINE/health"; echo
+      - name: Lancer Locust
+        env:
+          KEYCLOAK_URL: https://auth.${{ vars.FRAUDGUARD_DOMAINE }}
+        run: |
+          mkdir -p tests/load/resultats
+          locust -f tests/load/locustfile.py --headless -u "$UTILISATEURS" -r 20 -t "$DUREE" \
+                 --host "https://api.$DOMAINE" --csv tests/load/resultats/charge --only-summary
+      - name: Verdict
+        run: |
+          {
+            echo "## Test de charge de /score (M1-08)"
+            echo
+            echo "Serveur : https://api.$DOMAINE · $UTILISATEURS banques virtuelles · $DUREE · Locust sur une machine GitHub"
+            echo
+            echo "État de l'API au moment du test : \`$(curl -fsS "https://api.$DOMAINE/health")\`"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          python -m tests.load.verifier tests/load/resultats/charge_stats.csv --rapport tests/load/resultats/charge.md
+          status=$?
+          cat tests/load/resultats/charge.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+        shell: bash {0}
+      - name: Garder les résultats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-de-charge
+          path: tests/load/resultats/
