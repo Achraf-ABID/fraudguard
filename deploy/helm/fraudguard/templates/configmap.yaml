@@ -22,6 +22,8 @@ data:
   KEYCLOAK_APP_CLIENT: "fraudguard-app"
   APP_URL: "https://{{ .Values.domaine }}"
   API_URL: "http://api:8000"
+  # Adresse PUBLIQUE de Grafana : le navigateur l'affiche dans la page Supervision technique (M4-15)
+  GRAFANA_URL: "https://grafana.{{ .Values.domaine }}"
   FRAUDGUARD_DEMO: "0"
   # L'API est derrière Traefik : l'IP du client est dans X-Forwarded-For (audit, M2-10)
   FRAUDGUARD_PROXY_CONFIANCE: "1"

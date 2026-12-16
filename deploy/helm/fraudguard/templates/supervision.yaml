@@ -231,6 +231,9 @@ spec:
               value: "false"
             - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
               value: /var/lib/grafana/dashboards/fraudguard.json
+            # Le site affiche le tableau dans un cadre (page Supervision technique, M4-15)
+            - name: GF_SECURITY_ALLOW_EMBEDDING
+              value: "true"
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }

@@ -94,6 +94,9 @@ indicateurs sur les données fictives, avec la vraie plateforme elle ouvre le ta
 | Réglages des seuils | superviseur | `GET/PUT /config/thresholds` (simulation d'abord) |
 | Journal d'audit | superviseur | `GET /audit` |
 | RGPD | superviseur | `POST /rgpd/{id}/export`, `POST /rgpd/{id}/erase` |
+| Supervision technique | tous (admin compris) | aucun : tableau Grafana de M2-14 intégré (`GRAFANA_URL`) |
+| Guide de test | tous | aucun : affiche [`docs/guide-de-test.md`](../docs/guide-de-test.md) |
+| À propos | tous | aucun |
 
 Le menu n'affiche que les pages autorisées pour le rôle ; chaque page revérifie, et l'API aussi.
 

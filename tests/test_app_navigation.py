@@ -21,7 +21,8 @@ def test_toutes_les_pages_existent():
 
 
 def test_menu_selon_le_role():
-    assert menu({"admin"}) == {"accueil", "indicateurs"}  # agrégats seulement
+    # agrégats, supervision technique et aide seulement : aucune donnée client
+    assert menu({"admin"}) == {"accueil", "indicateurs", "supervision", "guide", "apropos"}
     assert "reglages" not in menu({"analyste"})
     assert {"reglages", "audit", "rgpd"} <= menu({"superviseur"})
 
