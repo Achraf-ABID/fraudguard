@@ -23,12 +23,20 @@ class Config:
     api_url: str
     demo: bool
     superset_url: str = ""  # tableau de bord Superset (M4-11), vide = pas de lien
+    grafana_url: str = ""  # supervision Grafana (M2-14, page M4-15), vide = pas de tableau intégré
     secours: bool = False  # version de secours en ligne (M4-16) : démo, pages 1 à 4
     inactivite_max_s: int = 15 * 60  # règle du site : déconnexion après 15 min sans action
 
     @property
     def issuer(self) -> str:
         return f"{self.keycloak_url}/realms/{self.realm}"
+
+    def tableau_grafana(self, integre: bool = False) -> str:
+        """Adresse du tableau « FraudGuard — supervision » (uid fixe `fraudguard`, deploy/grafana/).
+        `integre` : mode kiosque (sans menus Grafana) pour l'afficher dans la page Supervision."""
+        if not self.grafana_url:
+            return ""
+        return f"{self.grafana_url}/d/fraudguard/?orgId=1&refresh=10s" + ("&kiosk" if integre else "")
 
 
 def charger(lire: Callable[[str], str | None] = os.getenv) -> Config:
@@ -49,4 +57,5 @@ def charger(lire: Callable[[str], str | None] = os.getenv) -> Config:
         demo=_oui(getenv("FRAUDGUARD_DEMO")) or _oui(getenv("FRAUDGUARD_SECOURS")),
         secours=_oui(getenv("FRAUDGUARD_SECOURS")),
         superset_url=(getenv("SUPERSET_URL") or "").rstrip("/"),
+        grafana_url=(getenv("GRAFANA_URL") or "").rstrip("/"),
     )

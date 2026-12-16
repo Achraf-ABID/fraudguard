@@ -18,6 +18,8 @@ COPY app/ app/
 COPY ml/*.py ml/
 COPY ingestion/ ingestion/
 COPY contracts/ contracts/
+# La page Guide de test (M4-15) affiche ce fichier (exception à docs/ dans .dockerignore)
+COPY docs/guide-de-test.md docs/guide-de-test.md
 
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin fraudguard
 USER 10001

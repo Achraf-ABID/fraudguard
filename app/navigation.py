@@ -25,6 +25,11 @@ PAGES = {
         ("reglages", "Réglages des seuils", "settings-sliders", "superviseur"),
         ("audit", "Journal d'audit", "document-signed", "superviseur"),
         ("rgpd", "RGPD", "user-lock", "superviseur"),
+        ("supervision", "Supervision technique", "dashboard-monitor", "tous"),
+    ],
+    "Aide": [
+        ("guide", "Guide de test", "clipboard-list-check", "tous"),
+        ("apropos", "À propos", "info", "tous"),
     ],
 }
 

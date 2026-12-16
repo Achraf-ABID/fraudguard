@@ -12,7 +12,8 @@ data/
 notebooks/
 **/*.ipynb
 tests/
-docs/
+docs/*
+!docs/guide-de-test.md
 mlruns/
 *.db
 deploy/helm/
