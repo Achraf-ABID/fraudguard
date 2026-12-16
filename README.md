@@ -11,7 +11,7 @@ Une transaction est rejouée par le simulateur dans Kafka, scorée par l'API (`/
 | M1 | Elyes | Ingestion, streaming, base clients |
 | M2 | Achraf | API, sécurité, plateforme |
 | M3 | Manel | Data Lake et batch |
-| M4 | Marwa | Site web et analytique |
+| M4 | Maroua | Site web et analytique |
 | M5 | Karim | Data science |
 
 ## Arborescence

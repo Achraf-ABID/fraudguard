@@ -3,7 +3,7 @@
 #   M1 Elyes  -> @elyasbenachour
 #   M2 Achraf -> @Achraf-ABID
 #   M3 Manel  -> @manelbenhamma
-#   M4 Marwa  -> @marouaamiri
+#   M4 Maroua -> @marouaamiri
 #   M5 Karim  -> @karimlaissaoui
 
 # Par défaut : M2 (plateforme)
@@ -27,7 +27,7 @@
 /quality/                       @manelbenhamma
 /docs/datalake.md               @manelbenhamma
 
-# M4 · Marwa — site web, alertes, analytique, RGPD
+# M4 · Maroua — site web, alertes, analytique, RGPD
 /app/                           @marouaamiri
 /alerts/                        @marouaamiri
 /dashboards/                    @marouaamiri
