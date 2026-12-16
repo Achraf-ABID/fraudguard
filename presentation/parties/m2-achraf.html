@@ -10,9 +10,9 @@
 <div class="carte anim d2"><p>M2-02</p><h3>Contrat d’API</h3><p>19 endpoints décrits avant le code : rôles, masquage, audit, erreurs.</p></div>
 <div class="carte anim d2"><p>M2-06</p><h3>Keycloak</h3><p>4 rôles : testeur, analyste, superviseur, admin ; la banque vient du jeton, jamais d’un paramètre.</p></div>
 <div class="carte anim d3"><p>M2-09 · M2-10 · M2-11</p><h3>Masquage, audit, RGPD</h3><p>Chaque consultation tracée ; export complet ; effacement qui rend les données anonymes.</p></div>
-<div class="carte anim d3"><p>M2-13</p><h3>Déploiement</h3><p>Images Docker, chart Helm, k3s, HTTPS ; profil pour Oracle Always Free (2 OCPU, 12 Go).</p></div>
+<div class="carte anim d3" role="button" tabindex="0" data-go="m2-d-en-ligne"><p>M2-13 · M2-14 · M2-15</p><h3>En ligne <span>→</span></h3><p>Azure, k3s, HTTPS, déployé à chaque fusion ; Grafana ; recette automatique : 0 échec.</p></div>
 </div>
-<aside>Ma partie est le centre de la plateforme. L’API reçoit chaque paiement, lit l’historique de la carte dans Redis, applique le modèle de Karim chargé depuis MLflow et renvoie la décision avec 3 raisons ; si le modèle ne se charge pas, des règles prennent le relais. Le contrat de l’API a été écrit avant le code, pour que le site et la data science s’y branchent. Côté sécurité : Keycloak et 4 rôles, masquage des données selon le rôle, audit de chaque consultation, et les droits RGPD d’accès et d’effacement. Enfin, le déploiement : images Docker, chart Helm pour k3s, HTTPS, et un profil pour le serveur gratuit d’Oracle.</aside>
+<aside>Ma partie est le centre de la plateforme. L’API reçoit chaque paiement, lit l’historique de la carte dans Redis, applique le modèle de Karim chargé depuis MLflow et renvoie la décision avec 3 raisons ; si le modèle ne se charge pas, des règles prennent le relais. Le contrat de l’API a été écrit avant le code, pour que le site et la data science s’y branchent. Côté sécurité : Keycloak et 4 rôles, masquage des données selon le rôle, audit de chaque consultation, et les droits RGPD d’accès et d’effacement. Enfin, la mise en ligne : le site tourne sur une machine Azure, avec Kubernetes et HTTPS. Chaque fusion sur main le redéploie tout seul, Grafana suit la latence, le débit et le retard de Kafka, et une recette automatique vérifie ensuite toutes ces règles sur le vrai serveur, rôle par rôle. Le détail et les chiffres sont derrière cette carte.</aside>
 </section>
 
 <section class="slide m2" id="m2-masquage" data-kind="main">
@@ -38,4 +38,29 @@
 </div>
 </div>
 <aside>Ce tableau est la règle de masquage, écrite une seule fois dans l’API et testée case par case. Le testeur voit les initiales et la tranche d’âge ; l’analyste voit la ville et l’âge, avec un motif obligatoire ; le superviseur voit tout ; l’administrateur ne voit aucune donnée client. Trois principes : fermé par défaut, isolation stricte entre banques, et audit écrit avant chaque réponse. Les opérations des analystes passent aussi par l’API (M2-12) : blocage de carte, traitement des alertes, réseau Neo4j et seuils par banque.</aside>
+</section>
+
+<section class="slide m2" id="m2-d-en-ligne" data-kind="detail" data-parent="m2-role">
+<p class="sur">Partie M2 · Mise en ligne · M2-13, M2-14, M2-15</p>
+<h2>En ligne, surveillé et vérifié à chaque fusion</h2>
+<p class="chapeau">Une fusion sur main suffit : GitHub Actions construit les images, déploie sur Azure avec Helm, puis la recette teste le vrai site.</p>
+<div class="deux">
+<div style="width:900px" class="anim d1">
+<table>
+<tr><th>Mesuré sur le serveur, le 16/12/2026</th><th class="nb">Résultat</th></tr>
+<tr><td>Recette automatique : 35 règles, 4 rôles</td><td class="nb fort">33 réussies, 0 échec</td></tr>
+<tr><td>Latence de /score dans l’API (50 appels)</td><td class="nb">p50 15 ms · p95 23 ms</td></tr>
+<tr><td>Débit, API sur 1 processus (Locust, M1-08)</td><td class="nb">57 /s</td></tr>
+<tr><td>Débit, API sur 2 processus</td><td class="nb">64,7 /s</td></tr>
+<tr><td>Serveur : Azure E2as_v4, k3s, HTTPS Let’s Encrypt</td><td class="nb">2 vCPU · 16 Go</td></tr>
+</table>
+</div>
+<div class="col anim d2" style="width:716px">
+<div class="encart" style="border-left-color:var(--c)"><h4 style="color:var(--c)">Le débit bute sur le processeur</h4><p>2 vCPU pour 14 services : la limite est la machine, pas l’API. Plus de cœurs : il suffit de changer api.replicas et api.processus, sans code.</p></div>
+<div class="encart" style="border-left-color:var(--c)"><h4 style="color:var(--c)">Le 1er déploiement a révélé 4 pannes</h4><p>Neo4j bloqué par une variable, MLflow à court de mémoire, consommateur sans topic, IP de l’audit perdue derrière Traefik. Toutes corrigées, et un diagnostic automatique ajouté.</p></div>
+<div class="encart" style="border-left-color:var(--c)"><h4 style="color:var(--c)">Supervision</h4><p>Grafana : latence p95, débit, retard Kafka. /metrics reste fermé depuis Internet.</p></div>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span></div>
+<aside>Voici la mise en ligne. Une fusion sur main déclenche GitHub Actions : construction des images, déploiement sur une machine Azure avec Helm, puis une recette automatique qui joue les quatre rôles sur le vrai site et vérifie 35 règles : authentification, masquage, motif obligatoire, audit, droits RGPD. Dernier résultat : 33 réussies, aucun échec ; les 2 restantes dépendent du graphe et du modèle. Dans l’API, une décision prend 15 millisecondes, 23 au 95e centile. Sous charge, on plafonne à 65 paiements par seconde : la machine n’a que 2 processeurs pour 14 services, c’est elle la limite, pas l’API. Le premier déploiement nous a appris beaucoup : 4 pannes qu’on ne voyait pas en local, toutes corrigées, et le workflow affiche maintenant lui-même le diagnostic d’un échec.</aside>
 </section>
