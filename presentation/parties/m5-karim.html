@@ -191,48 +191,170 @@
 
 <section class="slide" id="m5-d-features" data-kind="detail" data-parent="m5-archi">
 <p class="sur">Architecture · 22 features · M5-02</p>
-<h2>22 features calculées au moment du paiement</h2>
-<p class="chapeau">Le modèle voit le paiement et les habitudes de la carte, avec seulement ce qui était connu à cet instant.</p>
-<div class="deux">
-<div class="col" style="width:900px">
-<table class="anim d1">
-<tr><th style="width:36%">Famille</th><th class="nb" style="width:10%">Nb</th><th>Exemples</th></tr>
-<tr><td>Le paiement</td><td class="nb">7</td><td>montant, catégorie, heure, nuit</td></tr>
-<tr><td>Le client</td><td class="nb">1</td><td>tranche d’âge</td></tr>
-<tr><td>L’historique de la carte</td><td class="nb">12</td><td>paiements et montant sur 24 h, écart à la moyenne de 30 jours</td></tr>
-<tr><td>Les taux lissés</td><td class="nb">2</td><td>taux de fraude du commerçant et de la catégorie</td></tr>
-</table>
-<div class="encart anim d2"><h4>Même calcul partout (H8)</h4><p>Hors ligne et dans l’API (profil Redis de la carte) : 50 544 paiements rejoués, 0 % d’écart.</p></div>
+<h2>Ce que le modèle regarde : 3 questions</h2>
+<p class="chapeau">22 variables, calculées au moment du paiement avec son seul passé, à l’identique dans l’API.</p>
+<div class="feat">
+<div class="questions">
+<div class="q-tete"><span>médianes, période d’entraînement</span><div class="vs"><span></span><b>fraude</b><em>normal</em></div></div>
+<div class="q q1 anim d1">
+<div><h3><i>1</i>Le paiement est-il risqué ?</h3><p><b>8 variables</b> : montant, catégorie, heure, nuit, jour, distance, taille de la ville, âge du client</p></div>
+<div class="vs"><span>montant</span><b>399 $</b><em>47 $</em><span>heure</span><b>22 h</b><em>14 h</em></div>
 </div>
-<div style="width:716px" class="anim d3">
-<div class="fig"><img src="{{shap_parts}}" alt="Part de l’importance SHAP par variable : montant 19,4 %, montant_24h 13,2 %, categorie 9,0 %, nuit 7,5 %, puis nb_tx_24h 5,9 %, nb_tx_30j 5,6 %, heure 5,4 %, minutes_depuis_derniere_tx 5,0 %, city_pop 4,7 %, montant_moyen_30j 3,2 %, ratio_montant_moyenne_30j 3,1 %, tranche_age 3,0 %" width="680" height="357"></div>
-<p class="leg">Importance mesurée avec SHAP : le montant, le montant des 24 h, la catégorie et la nuit font la moitié de l’effet. Les 22 variables sont gardées.</p>
+<div class="q q2 anim d2">
+<div><h3><i>2</i>La carte change-t-elle d’habitudes ?</h3><p><b>12 variables</b> : paiements et montants sur 1 h, 24 h et 30 jours, écarts à sa moyenne, délais</p></div>
+<div class="vs"><span>dépensé sur 24 h</span><b>1 685 $</b><em>187 $</em><span>montant ÷ sa moyenne</span><b>× 4,3</b><em>× 0,7</em><span>dernier paiement il y a</span><b>1 h 19</b><em>4 h 16</em></div>
+</div>
+<div class="q q3 anim d3">
+<div><h3><i>3</i>Le commerçant est-il risqué ?</h3><p><b>2 variables</b> : taux de fraude du commerçant et de sa catégorie, fraudes connues depuis 30 jours</p></div>
+<div class="vs"><span>taux de la catégorie</span><b>1,4 %</b><em>0,4 %</em><span>taux du commerçant</span><b>1,1 %</b><em>0,4 %</em></div>
+</div>
+<p class="verifie anim d4"><b>✓ Vérifié (H8)</b> : 50 544 paiements rejoués dans l’API, 0 % d’écart avec l’entraînement.</p>
+</div>
+<div class="poids anim d3">
+<h4>Ce qui pèse le plus dans le score</h4>
+<p>part de l’importance SHAP, période jamais vue</p>
+<div class="shap-barres">
+<div class="q1" style="--v:19.4"><span>montant</span><i></i><b>19,4 %</b></div>
+<div class="q2" style="--v:13.2"><span>dépensé sur 24 h</span><i></i><b>13,2 %</b></div>
+<div class="q1" style="--v:9.0"><span>catégorie</span><i></i><b>9,0 %</b></div>
+<div class="q1" style="--v:7.5"><span>nuit</span><i></i><b>7,5 %</b></div>
+<div class="q2" style="--v:5.9"><span>paiements sur 24 h</span><i></i><b>5,9 %</b></div>
+<div class="q2" style="--v:5.6"><span>paiements sur 30 j</span><i></i><b>5,6 %</b></div>
+<div class="q1" style="--v:5.4"><span>heure</span><i></i><b>5,4 %</b></div>
+<div class="q2" style="--v:5.0"><span>délai depuis le dernier</span><i></i><b>5,0 %</b></div>
+</div>
+<p class="reste">Les 14 autres variables pèsent ensemble 29 % : les 22 sont gardées.</p>
 </div>
 </div>
 <div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-modele">Bloc suivant : le modèle →</span></div>
-<aside>Le modèle ne voit pas seulement le paiement : il voit les habitudes de la carte, par exemple combien elle a dépensé sur 24 heures par rapport à sa moyenne des 30 derniers jours. Les 22 features n’utilisent que ce qui était connu au moment du paiement. Le même calcul existe deux fois : hors ligne pour entraîner, et en ligne dans l’API avec le profil de la carte dans Redis. J’ai vérifié sur 50 544 paiements : 0 % d’écart. Pour savoir quelles variables comptent le plus, j’ai utilisé SHAP, qui mesure la part de chaque variable dans chaque score : le montant, le montant des 24 heures, la catégorie et la nuit font à eux quatre la moitié de l’effet. Les 22 variables sont gardées.</aside>
+<aside>Pour chaque paiement, le modèle se pose trois questions. Un : le paiement est-il risqué en lui-même ? Une fraude typique fait 399 dollars contre 47 pour un paiement normal, et a lieu vers 22 heures au lieu de 14 heures. Deux : la carte change-t-elle d’habitudes ? C’est la question la plus forte : sur 24 heures, une carte fraudée a déjà dépensé 1 685 dollars contre 187, et le paiement vaut 4,3 fois sa moyenne habituelle. Trois : le commerçant et la catégorie sont-ils risqués ? On utilise leur taux de fraude, mais seulement avec les fraudes connues depuis 30 jours, comme dans la réalité. Toutes ces variables n’utilisent que le passé du paiement, et l’API les calcule exactement comme l’entraînement : 0 % d’écart sur 50 544 paiements rejoués, c’est l’hypothèse H8. À droite, SHAP mesure ce qui pèse vraiment dans le score : le montant et le montant des 24 heures arrivent en tête. Les 14 autres variables pèsent encore 29 % ensemble, donc on les garde toutes.</aside>
 </section>
 
 <section class="slide" id="m5-d-modele" data-kind="detail" data-parent="m5-archi">
 <p class="sur">Architecture · Modèle LightGBM · M5-03</p>
 <h2>Pourquoi LightGBM</h2>
-<p class="chapeau">Des arbres de décision construits les uns après les autres, chacun corrigeant les erreurs des précédents (gradient boosting).</p>
-<div class="deux">
-<div class="col" style="width:800px;gap:10px">
-<div class="raison anim d1"><b>Données en tableau</b><span>22 colonnes, nombres et catégories, prises telles quelles, sans normalisation</span></div>
-<div class="raison anim d2"><b>Catégories</b><span>la catégorie du commerçant est lue directement, sans encodage</span></div>
-<div class="raison anim d3"><b>Rapide</b><span>réentraîné chaque nuit ; l’arrêt anticipé fixe 909 arbres</span></div>
-<div class="raison anim d4"><b>Explicable</b><span>SHAP exact calculé par LightGBM lui-même : 3 raisons par décision</span></div>
-<div class="raison anim d5"><b>Simple à servir</b><span>un modèle dans MLflow, que l’API charge (version champion)</span></div>
+<p class="chapeau">Des arbres de décision appris l’un après l’autre, chacun corrigeant les erreurs des précédents.</p>
+<div class="pourquoi">
+<div class="raisons">
+<p class="astuce">cliquer sur une raison, ou ↑ ↓</p>
+<div class="choix choisie anim d1" role="button" tabindex="0" data-var="tableau"><b>Données en tableau</b><span>22 colonnes prises telles quelles</span></div>
+<div class="choix anim d1" role="button" tabindex="0" data-var="categories"><b>Catégories</b><span>la catégorie lue directement</span></div>
+<div class="choix anim d2" role="button" tabindex="0" data-var="rapide"><b>Rapide</b><span>909 arbres, réappris chaque nuit</span></div>
+<div class="choix anim d2" role="button" tabindex="0" data-var="explicable"><b>Explicable</b><span>les raisons de chaque décision</span></div>
+<div class="choix anim d3" role="button" tabindex="0" data-var="servir"><b>Simple à servir</b><span>un modèle MLflow chargé par l’API</span></div>
+<div class="choix resultat-choix anim d3" role="button" tabindex="0" data-var="resultat"><b>Le résultat</b><span>PR-AUC 0,971 contre 0,218</span></div>
 </div>
-<div style="width:816px" class="anim d3">
-<div class="fig"><img src="{{h2_comparaison}}" alt="Précision, rappel et coût total, 5 règles contre LightGBM, en validation et sur la période jamais vue : rappel 67,0 % contre 99,5 %, coût 271,5 k contre 190,8 k" width="780" height="235"></div>
-<p class="leg">À taux d’alertes égal : précision, rappel et coût, 5 règles (gris) contre LightGBM (bleu).</p>
-<div class="resultat"><p class="gros">0,971</p><p>PR-AUC sur la période jamais vue (règles : 0,218). Avec autant d’alertes que les règles, 99,5 % des fraudes trouvées au lieu de 67 %, coût −30 %.</p></div>
+
+<div class="panneaux anim d2">
+<div class="panneau" data-g="tableau">
+<h4>Des arbres qui posent des questions simples</h4>
+<p class="sous">Le score est la somme de tous les arbres ; chaque nouvel arbre corrige les erreurs des précédents.</p>
+<div class="arbres">
+<div class="arbre a1"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M30 8 L12 32 M30 8 L48 32"/><circle cx="30" cy="8" r="6"/><circle cx="12" cy="32" r="5"/><circle cx="48" cy="32" r="5"/></svg><b>Arbre 1</b><span>montant > 300 $ ?</span></div>
+<i class="plus a2">+</i>
+<div class="arbre a2"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M30 8 L12 32 M30 8 L48 32"/><circle cx="30" cy="8" r="6"/><circle cx="12" cy="32" r="5"/><circle cx="48" cy="32" r="5"/></svg><b>Arbre 2</b><span>la nuit ?</span></div>
+<i class="plus a3">+</i>
+<div class="arbre a3"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M30 8 L12 32 M30 8 L48 32"/><circle cx="30" cy="8" r="6"/><circle cx="12" cy="32" r="5"/><circle cx="48" cy="32" r="5"/></svg><b>Arbre 3</b><span>24 h > 1 000 $ ?</span></div>
+<i class="plus a4">+ … +</i>
+<div class="arbre a4"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M30 8 L12 32 M30 8 L48 32"/><circle cx="30" cy="8" r="6"/><circle cx="12" cy="32" r="5"/><circle cx="48" cy="32" r="5"/></svg><b>Arbre 909</b><span>dernière correction</span></div>
+<i class="plus a5">=</i>
+<div class="arbre score a5"><b>score</b><span>de 0 à 1</span></div>
+</div>
+<p class="note">Les questions sont des exemples : le modèle choisit lui-même ses seuils.</p>
+<div class="faits">
+<div class="fait a4"><h5>Pas de normalisation</h5><p>Un arbre compare à un seuil : 949 $ et un rapport de × 4,3 se mélangent sans mise à l’échelle.</p></div>
+<div class="fait a5"><h5>Valeurs manquantes acceptées</h5><p>Premier paiement d’une carte, sans moyenne sur 30 jours (0,01 % des lignes) : aucune valeur inventée.</p></div>
+</div>
+</div>
+
+<div class="panneau" data-g="categories" hidden>
+<h4>La catégorie, en une seule colonne</h4>
+<p class="sous">LightGBM lit les 14 catégories telles quelles et regroupe lui-même les plus risquées. Taux de fraude par catégorie :</p>
+<div class="cats">
+<div class="haut" style="--v:1.593"><span>shopping_net</span><i></i><b>1,59 %</b></div>
+<div class="haut" style="--v:1.304"><span>misc_net</span><i></i><b>1,30 %</b></div>
+<div class="haut" style="--v:1.265"><span>grocery_pos</span><i></i><b>1,27 %</b></div>
+<div style="--v:0.634"><span>shopping_pos</span><i></i><b>0,63 %</b></div>
+<div style="--v:0.411"><span>gas_transport</span><i></i><b>0,41 %</b></div>
+<div style="--v:0.282"><span>misc_pos</span><i></i><b>0,28 %</b></div>
+<div style="--v:0.270"><span>grocery_net</span><i></i><b>0,27 %</b></div>
+<div style="--v:0.269"><span>travel</span><i></i><b>0,27 %</b></div>
+<div style="--v:0.223"><span>personal_care</span><i></i><b>0,22 %</b></div>
+<div style="--v:0.218"><span>entertainment</span><i></i><b>0,22 %</b></div>
+<div style="--v:0.188"><span>kids_pets</span><i></i><b>0,19 %</b></div>
+<div style="--v:0.157"><span>food_dining</span><i></i><b>0,16 %</b></div>
+<div style="--v:0.151"><span>health_fitness</span><i></i><b>0,15 %</b></div>
+<div style="--v:0.151"><span>home</span><i></i><b>0,15 %</b></div>
+</div>
+<p class="note">Sans cela, il faudrait 14 colonnes de 0 et de 1 (one-hot) à la place d’une seule.</p>
+</div>
+
+<div class="panneau" data-g="rapide" hidden>
+<h4>Assez rapide pour réapprendre chaque nuit</h4>
+<p class="sous">872 325 paiements d’entraînement, 22 colonnes, sans GPU.</p>
+<div class="piste">
+<div class="piste-fond"><i></i><b>909</b></div>
+<div class="piste-reperes"><span>0 arbre</span><span>maximum : 1 000</span></div>
+</div>
+<p class="explique">Arrêt anticipé : quand la PR-AUC de validation ne progresse plus pendant 50 arbres, l’apprentissage s’arrête. Ici, à <b>909 arbres</b>.</p>
+<div class="tuiles">
+<div class="tuile a2"><b>0,05</b><span>pas d’apprentissage</span></div>
+<div class="tuile a3"><b>31</b><span>feuilles par arbre</span></div>
+<div class="tuile a4"><b>chaque nuit</b><span>dans le DAG de Manel, puis MLflow</span></div>
+</div>
+</div>
+
+<div class="panneau" data-g="explicable" hidden>
+<h4>Chaque décision arrive avec ses raisons</h4>
+<p class="sous">LightGBM calcule lui-même les valeurs SHAP exactes ; l’API renvoie les 3 plus fortes, en français. Exemples des scénarios de démo (M5-06) :</p>
+<div class="decisions">
+<div class="dec a2"><span class="tx">9 h · 62,40 $ · grocery_pos</span><b>0,000</b><em class="ok">accepter</em><span class="pourquoi-dec">« Variabilité habituelle des montants »</span></div>
+<div class="dec a3"><span class="tx">2 h · 949 $ · shopping_net</span><b>0,830</b><em class="ko">refuser</em><span class="pourquoi-dec">« Montant de 949 $ »</span></div>
+<div class="dec a4"><span class="tx">0 h · 868 $ · misc_net</span><b>0,955</b><em class="ko">refuser</em><span class="pourquoi-dec">« Montant de 868 $ »</span></div>
+</div>
+<p class="note">Score, décision et raison principale tels que l’API les a renvoyés ; 19 étapes sur 19 conformes.</p>
+<div class="faits">
+<div class="fait a4"><h5>Carte compromise</h5><p>Le 1er achat (312 $) passe ; dès le 2e (868 $ à 0 h), le modèle voit la rupture de rythme et refuse.</p></div>
+<div class="fait limite a5"><h5>Limite connue</h5><p>Des paiements de moins de 10 $ la nuit passent : le modèle a appris sur des fraudes à gros montants.</p></div>
+</div>
+</div>
+
+<div class="panneau" data-g="servir" hidden>
+<h4>Un modèle rangé dans MLflow, chargé par l’API</h4>
+<p class="sous">Aucune bibliothèque en plus : le même LightGBM donne le score et les explications.</p>
+<div class="flux">
+<div class="maillon a1"><b>Entraînement</b><span>ml/train.py, chaque nuit</span></div><i class="a2">→</i>
+<div class="maillon a2"><b>Registre MLflow</b><span>« fraudguard », versions @1, @2</span></div><i class="a3">→</i>
+<div class="maillon a3"><b>Alias champion</b><span>si la PR-AUC de validation est au moins égale</span></div><i class="a4">→</i>
+<div class="maillon a4"><b>API</b><span>charge le champion et répond à /score</span></div>
+</div>
+<div class="versions">
+<div class="version a4"><b>@1</b><span>LightGBM seul (M5-03)</span><em>PR-AUC validation 0,987</em></div>
+<div class="version a5"><b>@2</b><span>+ Isolation Forest et explications SHAP (M5-04)</span><em>champion, servi par l’API</em></div>
+</div>
+<p class="note">Un nouveau modèle moins bon reste dans le registre sans jamais être servi.</p>
+</div>
+
+<div class="panneau" data-g="resultat" hidden>
+<h4>Le résultat sur la période jamais vue</h4>
+<p class="sous">Avec autant d’alertes que les 5 règles métier : 4,51 % des 555 719 paiements.</p>
+<div class="duel">
+<div class="gros-chiffre"><b>0,971</b><span>PR-AUC LightGBM</span></div>
+<div class="gros-chiffre gris"><b>0,218</b><span>PR-AUC 5 règles</span></div>
+</div>
+<div class="bloc-c">
+<div class="comparer">
+<div class="ligne-c"><span>fraudes trouvées</span><div><i class="r" style="--v:67.0"></i><b>67,0 %</b></div><div><i class="m" style="--v:99.5"></i><b>99,5 %</b></div></div>
+<div class="ligne-c"><span>fraudes manquées</span><div><i class="r" style="--v:100"></i><b>708</b></div><div><i class="m" style="--v:1.4"></i><b>10</b></div></div>
+<div class="ligne-c"><span>coût des erreurs</span><div><i class="r" style="--v:100"></i><b>271 459</b></div><div><i class="m" style="--v:70.3"></i><b>190 800</b></div></div>
+</div>
+<p class="note"><span class="pastille r"></span>5 règles <span class="pastille m"></span>LightGBM · coût −30 %</p>
+</div>
+</div>
 </div>
 </div>
 <div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-shap">Bloc suivant : SHAP et anomalies →</span></div>
-<aside>Pourquoi LightGBM ? Nos données sont un tableau : 22 colonnes, des nombres et des catégories. Les arbres de décision les prennent telles quelles, sans normalisation, et LightGBM lit la catégorie du commerçant directement. Il est rapide : on peut le réentraîner chaque nuit, et l’arrêt anticipé a fixé 909 arbres. Il est explicable : il calcule lui-même les valeurs SHAP exactes, d’où les 3 raisons de chaque décision. Et il est simple à servir : un modèle dans MLflow que l’API charge. Le résultat : une PR-AUC de 0,971 sur la période jamais vue, contre 0,218 pour les règles ; avec autant d’alertes qu’elles, 99,5 % des fraudes trouvées au lieu de 67 %. Je ne l’ai pas comparé à un réseau de neurones : c’est une suite possible.</aside>
+<aside>Pourquoi LightGBM ? Je clique sur chaque raison. Un, nos données sont un tableau : 22 colonnes. LightGBM additionne des arbres de décision, chacun corrigeant les erreurs des précédents ; un arbre compare à des seuils, donc pas besoin de normaliser, et il accepte les valeurs manquantes, comme le premier paiement d’une carte. Deux, la catégorie est lue directement : LightGBM regroupe lui-même les catégories risquées, shopping_net, misc_net et grocery_pos, sans créer 14 colonnes. Trois, il est rapide : l’arrêt anticipé s’arrête quand la PR-AUC de validation ne progresse plus, ici à 909 arbres, et on peut le réapprendre chaque nuit. Quatre, il est explicable : il calcule lui-même les valeurs SHAP, d’où les raisons de chaque décision, par exemple « Montant de 949 $ » pour un achat en ligne à 2 h du matin. Cinq, il est simple à servir : un modèle dans MLflow, qui ne devient champion que s’il fait au moins aussi bien, et que l’API charge. Le résultat : sur la période jamais vue, avec autant d’alertes que les règles, il trouve 99,5 % des fraudes au lieu de 67 %, en manque 10 au lieu de 708, et coûte 30 % de moins. Je ne l’ai comparé qu’aux règles métier ; un réseau de neurones serait une suite possible.</aside>
 </section>
 
 <section class="slide" id="m5-d-shap" data-kind="detail" data-parent="m5-archi">
@@ -256,24 +378,115 @@
 <section class="slide" id="m5-d-seuils" data-kind="detail" data-parent="m5-archi">
 <p class="sur">Architecture · Deux seuils · M5-05</p>
 <h2>Deux seuils choisis par le coût</h2>
-<p class="chapeau">Sur la validation, on calcule le coût de chaque couple de seuils et on garde le minimum : 3-D Secure dès 0,004, refus dès 0,13.</p>
-<div class="deux">
-<div style="width:900px" class="anim d1">
-<div class="fig"><img src="{{scores}}" alt="Distribution du score du modèle en échelle logarithmique : les paiements normaux sont presque tous sous 0,0001, les fraudes presque toutes au-dessus de 0,9 ; traits verticaux aux seuils 0,004 et 0,13" width="864" height="359"></div>
-<p class="leg">Score du modèle (échelle logarithmique) : les paiements normaux sont presque tous sous 0,0001. Traits : les deux seuils.</p>
+<p class="chapeau">Le score ne décide rien seul : deux seuils le découpent en trois décisions, au prix le plus bas.</p>
+<div class="pourquoi">
+<div class="raisons">
+<p class="astuce">cliquer sur une étape, ou ↑ ↓</p>
+<div class="choix choisie anim d1" role="button" tabindex="0" data-var="zones"><b>Trois décisions</b><span>accepter, 3-D Secure, refuser</span></div>
+<div class="choix anim d1" role="button" tabindex="0" data-var="bas"><b>Pourquoi si bas ?</b><span>les paiements normaux sous 0,0001</span></div>
+<div class="choix anim d2" role="button" tabindex="0" data-var="prix"><b>Le prix des erreurs</b><span>chaque décision a un coût</span></div>
+<div class="choix anim d2" role="button" tabindex="0" data-var="couple"><b>Le couple le moins cher</b><span>6 104 couples testés, coût −62 %</span></div>
+<div class="choix anim d3" role="button" tabindex="0" data-var="sensibilite"><b>Si les coûts changent</b><span>9 hypothèses recalculées</span></div>
+<div class="choix resultat-choix anim d3" role="button" tabindex="0" data-var="api"><b>Dans l’API</b><span>publiés, appliqués, simulés</span></div>
 </div>
-<div class="col" style="width:716px">
-<table class="anim d2">
-<tr><th style="width:36%">Décision</th><th style="width:34%">Score</th><th class="nb">Paiements</th></tr>
-<tr><td class="fort" style="background:var(--bon-fond)">Accepter</td><td>sous 0,004</td><td class="nb">552 603</td></tr>
-<tr><td class="fort" style="background:var(--att-fond)">3-D Secure</td><td>0,004 à 0,13</td><td class="nb">994</td></tr>
-<tr><td class="fort" style="background:var(--crit-fond)">Refuser</td><td>0,13 et plus</td><td class="nb">2 122</td></tr>
-</table>
-<div class="encart anim d3"><h4>Si les coûts changent</h4><p>Le seuil 3-D Secure reste entre 0,004 et 0,01. Le seuil de refus varie de 0,02 à 0,88 selon le prix d’un refus à tort et l’efficacité du 3-D Secure.</p></div>
+
+<div class="panneaux anim d2">
+<div class="panneau" data-g="zones">
+<h4>Un score, deux seuils, trois décisions</h4>
+<p class="sous">Score du modèle, en échelle logarithmique de 0,0000001 à 1 :</p>
+<div class="echelle a1">
+<div class="zone z-ok" style="width:65.7%"><span>accepter</span></div>
+<div class="zone z-3ds" style="width:21.6%"><span>3-D Secure</span></div>
+<div class="zone z-ko" style="width:12.7%"><span>refuser</span></div>
+<b class="repere" style="left:65.7%">0,004</b><b class="repere" style="left:87.3%">0,13</b>
+</div>
+<div class="graduations"><span style="left:0">10<sup>−7</sup></span><span style="left:28.6%">10<sup>−5</sup></span><span style="left:57.1%">10<sup>−3</sup></span><span style="left:100%">1</span></div>
+<p class="sous" style="margin-top:34px">Sur la période jamais vue (555 719 paiements) :</p>
+<div class="zones-cartes">
+<div class="zc ok a2"><b>552 603</b><span>acceptés</span><em>dont 61 fraudes</em></div>
+<div class="zc tds a3"><b>994</b><span>en 3-D Secure</span><em>110 fraudes, 884 clients honnêtes</em></div>
+<div class="zc ko a4"><b>2 122</b><span>refusés</span><em>1 974 fraudes, 148 clients honnêtes</em></div>
+</div>
+<p class="note a5">99,4 % des paiements passent sans rien demander au client.</p>
+</div>
+
+<div class="panneau" data-g="bas" hidden>
+<h4>Pourquoi des seuils si bas ?</h4>
+<p class="sous">Normaux : presque tous sous 0,0001 · fraudes : presque toutes au-dessus de 0,9.</p>
+<div class="fig a1" style="margin-top:16px"><img src="{{scores}}" alt="Distribution du score du modèle en échelle logarithmique : les paiements normaux sont presque tous sous 0,0001, les fraudes presque toutes au-dessus de 0,9 ; traits verticaux aux seuils 0,004 et 0,13" width="800" height="332"></div>
+<p class="note a3">Un 3-D Secure dès 0,004 ne dérange que 0,16 % des clients honnêtes (884 sur 553 574).</p>
+</div>
+
+<div class="panneau" data-g="prix" hidden>
+<h4>Chaque décision a un prix</h4>
+<p class="sous">Hypothèses du projet, les mêmes que pour la page Importer :</p>
+<div class="couts a1">
+<span></span><b>client honnête</b><b>fraude</b>
+<i class="ok">accepter</i><span>0</span><span>le montant est perdu</span>
+<i class="tds">3-D Secure</i><span>8 € : gêne 5 € + traitement 3 €</span><span>3 € + 10 % du montant (il stoppe 90 % des fraudes)</span>
+<i class="ko">refuser</i><span>28 € : vente perdue 25 € + 3 €</span><span>3 €</span>
+</div>
+<p class="sous" style="margin-top:22px">Exemple : une fraude de 900 $</p>
+<div class="exemple-900">
+<div class="a2"><em class="ok">acceptée</em><b>900 $ perdus</b></div>
+<div class="a3"><em class="tds">3-D Secure</em><b>3 € + 90 $</b></div>
+<div class="a4"><em class="ko">refusée</em><b>3 €</b></div>
+</div>
+</div>
+
+<div class="panneau" data-g="couple" hidden>
+<h4>On teste tous les couples, on garde le moins cher</h4>
+<p class="sous">109 valeurs par seuil, au millième sous 0,01 puis au centième. Les seuils sont choisis sur la validation, puis jugés sur la période jamais vue.</p>
+<div class="flux">
+<div class="maillon a1"><b>6 104 couples</b><span>seuil de refus ≥ seuil 3-D Secure</span></div><i class="a2">→</i>
+<div class="maillon a2"><b>Coût de chacun</b><span>sur les 371 825 paiements de validation</span></div><i class="a3">→</i>
+<div class="maillon a3"><b>Minimum</b><span>3-D Secure dès 0,004, refus dès 0,13</span></div>
+</div>
+<div class="bloc-c">
+<div class="comparer">
+<div class="ligne-c"><span>validation (choix)</span><div><i class="r" style="--v:100"></i><b>60 670</b></div><div><i class="m" style="--v:35.4"></i><b>21 464 · −65 %</b></div></div>
+<div class="ligne-c"><span>jamais vue (jugement)</span><div><i class="r" style="--v:100"></i><b>83 564</b></div><div><i class="m" style="--v:38.0"></i><b>31 745 · −62 %</b></div></div>
+</div>
+<p class="note"><span class="pastille r"></span>0,50 / 0,85, fixés au jugé <span class="pastille m"></span>0,004 / 0,13 · H4 validée (critère : −20 %)</p>
+</div>
+<div class="echange a4"><b>En échange, sur la période jamais vue :</b> 61 fraudes acceptées au lieu de 257, mais 884 clients honnêtes en 3-D Secure au lieu de 34, et 148 refus à tort au lieu de 17.</div>
+</div>
+
+<div class="panneau" data-g="sensibilite" hidden>
+<h4>Et si nos hypothèses de coût sont fausses ?</h4>
+<p class="sous">Seuils optimaux recalculés pour 9 combinaisons : 3-D Secure dès … / refus dès …</p>
+<div class="sensi a1">
+<span></span><b>refus à tort : 10 €</b><b>25 €</b><b>50 €</b>
+<b class="ligne">3-D Secure stoppe 70 %</b><span>0,01 / 0,02</span><span>0,01 / 0,08</span><span>0,01 / 0,08</span>
+<b class="ligne">90 %</b><span>0,004 / 0,08</span><span class="nous">0,004 / 0,13<small>notre choix</small></span><span>0,004 / 0,31</span>
+<b class="ligne">99 %</b><span>0,004 / 0,41</span><span>0,004 / 0,67</span><span>0,004 / 0,88</span>
+</div>
+<div class="faits">
+<div class="fait a3"><h5>Stable</h5><p>Le seuil 3-D Secure reste entre 0,004 et 0,01 dans les 9 cas.</p></div>
+<div class="fait limite a4"><h5>Sensible</h5><p>Le seuil de refus va de 0,02 à 0,88 : il dépend surtout de l’efficacité du 3-D Secure.</p></div>
+</div>
+</div>
+
+<div class="panneau" data-g="api" hidden>
+<h4>Publiés, appliqués, simulés</h4>
+<p class="sous">Les seuils voyagent avec le modèle : rien à recopier à la main.</p>
+<div class="flux">
+<div class="maillon a1"><b>MLflow</b><span>seuils publiés avec le modèle</span></div><i class="a2">→</i>
+<div class="maillon a2"><b>API d’Achraf</b><span>/score applique les 3 zones</span></div><i class="a3">→</i>
+<div class="maillon a3"><b>Page Réglages</b><span>le superviseur peut les changer</span></div><i class="a4">→</i>
+<div class="maillon a4"><b>Simulation</b><span>M5-09 : le coût estimé avant de valider</span></div>
+</div>
+<p class="sous" style="margin-top:22px">Test : revenir à 0,50 / 0,85 sur la période jamais vue, sans alerte encore traitée</p>
+<div class="verdicts">
+<div class="a2"><span>coût réel</span><b>+51 820</b><em></em></div>
+<div class="a3"><span>simulation M5-09</span><b>+59 102</b><em class="bon">bon sens : « ne revenez pas »</em></div>
+<div class="a4"><span>ancien calcul</span><b>−16 536</b><em class="faux">sens contraire : il aurait conseillé le retour</em></div>
+</div>
+</div>
 </div>
 </div>
 <div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m5-d-nuit">Bloc suivant : chaque nuit →</span></div>
-<aside>Le score ne décide rien seul. Deux seuils créent trois zones : accepter, 3-D Secure, refuser. L’ancien réglage, 0,50 et 0,85, était choisi au jugé. J’ai calculé sur la validation le coût de chaque couple de seuils et gardé le moins cher : 0,004 et 0,13. Ils paraissent très bas, mais les paiements normaux ont presque tous un score sous 0,0001 : un seuil à 0,004 ne gêne presque personne. Le tableau donne les décisions sur la période jamais vue, sur 555 719 paiements. Les seuils sont publiés avec le modèle dans MLflow et l’API d’Achraf les applique.</aside>
+<aside>Le score ne décide rien seul : deux seuils le découpent en trois décisions. Un : sous 0,004 on accepte, de 0,004 à 0,13 on demande un 3-D Secure, au-delà on refuse ; sur la période jamais vue, 99,4 % des paiements passent sans rien demander. Deux : ces seuils paraissent très bas, mais les paiements normaux ont presque tous un score sous 0,0001 ; le 3-D Secure ne dérange que 0,16 % des clients honnêtes. Trois : chaque décision a un prix : une fraude acceptée coûte son montant, un 3-D Secure à un client honnête 8 €, un refus à tort 28 €. Quatre : j’ai testé les 6 104 couples de seuils sur la validation et gardé le moins cher ; sur la période jamais vue, le coût baisse de 62 % par rapport à l’ancien réglage 0,50 / 0,85 fixé au jugé : H4 est validée. Cinq : ces coûts sont des hypothèses, donc je les ai fait varier : le seuil 3-D Secure bouge à peine, le seuil de refus dépend surtout de l’efficacité du 3-D Secure. Six : les seuils sont publiés avec le modèle dans MLflow, l’API d’Achraf les applique, et sur la page Réglages, la simulation M5-09 estime le coût d’un changement avant de le valider ; elle donne le bon sens là où l’ancien calcul se trompait.</aside>
 </section>
 
 <section class="slide" id="m5-d-nuit" data-kind="detail" data-parent="m5-archi">

@@ -17,7 +17,8 @@ tout, images comprises : il marche sans serveur et sans Internet. Il n'est pas d
 | → , Espace, Entrée | slide suivante (les pages de détail sont sautées) |
 | ← | slide précédente |
 | Entrée, Échap, une flèche | sur une page de détail : retour à la slide d'origine |
-| ↑ ↓ | page « Les données » (M5) : variable précédente ou suivante |
+| ↑ ↓ | pages à choix (M5 : données, modèle, seuils) : choix précédent ou suivant |
+| clic sur un graphique | l'agrandit au centre ; un clic, Échap ou Entrée le remet en place |
 | N | notes de l'orateur (ce qu'on dit) |
 | F | plein écran |
 
@@ -47,6 +48,9 @@ préparés à partir de vos pull requests et de vos README : relisez-les, change
   `<span role="button" tabindex="0" data-back>← Retour</span>`, dans `<div class="pied">`.
 - **Les notes de l'orateur** : le texte du `<aside>` à la fin de la section (touche N).
 - **Une image** : la mettre dans `images/` en PNG, puis `<img src="{{nom_sans_png}}" alt="ce qu'elle montre" width="…" height="…">`.
+  Dans un `<div class="fig">`, elle s'agrandit d'un clic.
+- **Une page à choix** : des éléments `role="button" tabindex="0" data-var="x"` (un seul avec la classe `choisie`) et,
+  pour chacun, un panneau `data-g="x"` (les autres avec `hidden`) : voir `m5-d-modele` dans `parties/m5-karim.html`.
 - **Les styles** : `style.css` est partagé. Classes prêtes : `cartes`/`carte` (grille de 6 cartes), `bx` (bloc de schéma),
   `encart`, `deux` + `col` (deux colonnes), `fig` + `leg` (figure et légende), `table`, `anim d1…d5` (apparition).
   Pour un style propre à sa partie, un `<style>` en tête de son fichier.
@@ -65,6 +69,6 @@ pytest tests/test_presentation.py      # id uniques, chaque clic mène à une sl
 | Fichier | Rôle |
 |---|---|
 | `modele.html` | la page : en-tête, scène, barre de navigation |
-| `navigation.js` | flèches, clics, notes, plein écran |
+| `navigation.js` | flèches, clics, pages à choix, loupe sur les graphiques, notes, plein écran |
 | `construire.py` | assemble le tout en une page (images en base64, typographie française) |
-| `graphes.py` | redessine les graphes EDA et SHAP de M5 depuis `ml/resultats/` (demande matplotlib) |
+| `graphes.py` | redessine les graphes EDA de M5 depuis `ml/resultats/` (demande matplotlib) |

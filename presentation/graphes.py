@@ -1,9 +1,8 @@
-"""Redessine les graphes de la partie M5 qui viennent des résultats du dépôt (aucune donnée lue).
+"""Redessine les graphes EDA de la partie M5 depuis les résultats du dépôt (aucune donnée lue).
 
     python presentation/graphes.py
 
-- images/eda_<variable>.png : taux de fraude par variable, depuis ml/resultats/eda.md (M5-01) ;
-- images/shap_parts.png : part de l'importance SHAP des 12 premières features, depuis ml/resultats/modele_v1.md (M5-04).
+- images/eda_<variable>.png : taux de fraude par variable, depuis ml/resultats/eda.md (M5-01).
 
 Les autres images (courbes précision-rappel, scores, dérive…) sont copiées des résultats calculés sur le PC.
 Demande matplotlib (ml/requirements.txt).
@@ -112,24 +111,6 @@ def graphes_eda() -> None:
            xlabel="distance client-commerçant (km)")
 
 
-def graphe_shap() -> None:
-    lignes = table((RESULTATS / "modele_v1.md").read_text(encoding="utf-8"), "Explications SHAP (période rejeu)")
-    noms = [r[""] for r in lignes]
-    parts = [float(r["part_pct"]) for r in lignes]
-    fig, ax = plt.subplots(figsize=(8, 4.2), dpi=200)
-    ax.barh(noms, parts, color=[BLEU if i < 4 else "#9bb8dd" for i in range(len(parts))])
-    for y, valeur in enumerate(parts):
-        ax.text(valeur + 0.3, y, f"{valeur:.1f} %".replace(".", ","), va="center", fontsize=9.5, color="#3F4A5C")
-    ax.invert_yaxis()
-    ax.set_xlabel(f"part de l'importance SHAP (%), {len(parts)} premières variables sur 22")
-    ax.grid(axis="y", visible=False)
-    ax.set_xlim(0, 22.5)
-    fig.tight_layout()
-    fig.savefig(SORTIE / "shap_parts.png")
-    plt.close(fig)
-
-
 if __name__ == "__main__":
     graphes_eda()
-    graphe_shap()
     print("Graphes redessinés dans", SORTIE)
