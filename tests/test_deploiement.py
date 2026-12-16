@@ -130,3 +130,16 @@ def test_sonde_mlflow_passe_le_controle_d_hote():
     assert '"--allowed-hosts"' in bloc and '"name" "Host" "value" "localhost"' in bloc
     # et sans les processus « jobs » de MLflow 3, qui le faisaient tuer faute de mémoire (OOMKilled)
     assert '"MLFLOW_SERVER_ENABLE_JOB_EXECUTION" "value" "false"' in bloc
+
+
+def test_amorcage_utilise_les_memes_reglages_que_le_deploiement():
+    """Les secrets de l'amorçage sont ceux du déploiement (+ Kaggle) ; aucun déclencheur automatique."""
+    amorcage = yaml.safe_load((RACINE / ".github" / "workflows" / "amorcage.yml").read_text(encoding="utf-8"))
+    deploiement = (RACINE / ".github" / "workflows" / "deploiement.yml").read_text(encoding="utf-8")
+    texte = (RACINE / ".github" / "workflows" / "amorcage.yml").read_text(encoding="utf-8")
+    declencheurs = amorcage.get("on", amorcage.get(True))
+    assert set(declencheurs) == {"workflow_dispatch"}  # jamais lancé par un push : il écrit dans les bases
+    for secret in set(re.findall(r"secrets\.([A-Z0-9_]+)", texte)) - {"KAGGLE_API_TOKEN"}:
+        assert f"secrets.{secret}" in deploiement, secret
+    for module in ("oltp.seed_clients", "api.amorcer_redis", "ml.donnees", "ml.train", "ml.seuils"):
+        assert (RACINE / (module.replace(".", "/") + ".py")).exists(), module
