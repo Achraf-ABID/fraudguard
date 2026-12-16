@@ -73,7 +73,8 @@ def main(argv=None) -> int:  # pragma: no cover - nécessite Redis
 
     from api.redis_etat import EtatCartesRedis
 
-    etat = EtatCartesRedis.depuis_url()
+    # lots de 2 000 paiements, parfois à travers un tunnel lointain (workflow « amorçage ») : 0,5 s ne suffit pas
+    etat = EtatCartesRedis.depuis_url(delai=30)
     if args.cartes:
         print(f"{charger_fiches(etat, fiches_postgres())} fiches de carte chargées")
     if args.historique:

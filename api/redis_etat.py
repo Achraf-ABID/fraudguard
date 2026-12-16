@@ -70,11 +70,12 @@ class EtatCartesRedis:
         self.r = client
 
     @classmethod
-    def depuis_url(cls, url: str | None = None) -> EtatCartesRedis:
+    def depuis_url(cls, url: str | None = None, delai: float = 0.5) -> EtatCartesRedis:
+        """`delai` : 0,5 s pour l'API (échouer vite, 503) ; plus long pour l'amorçage par lots à distance."""
         import redis
 
         return cls(redis.Redis.from_url(url or os.getenv("REDIS_URL", "redis://localhost:6379/0"),
-                                        socket_timeout=0.5, socket_connect_timeout=0.5))
+                                        socket_timeout=delai, socket_connect_timeout=delai))
 
     def _executer(self, fonction):
         from redis.exceptions import RedisError
