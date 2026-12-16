@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from app import config, navigation
 
 RACINE = Path(__file__).resolve().parents[1]
@@ -42,6 +44,7 @@ def test_pages_ouvertes_a_tous_hors_version_de_secours():
 
 
 def test_icones_du_menu_connues():
+    pytest.importorskip("streamlit", reason="app/design.py dessine le site ; la CI n'installe pas Streamlit")
     from app.design import GLYPHES
 
     for liste in navigation.PAGES.values():
