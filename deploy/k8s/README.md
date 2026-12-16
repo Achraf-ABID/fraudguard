@@ -132,21 +132,20 @@ GitHub → *Settings* → *Secrets and variables* → *Actions* → **New reposi
 Ensuite : *Actions → deploiement → Run workflow* (ou une fusion sur `main`). Le job « déployer » attend que tout soit
 prêt (`--wait`), puis appelle `https://api.<domaine>/health`.
 
-## 5. Après le premier déploiement (une fois)
+## 5. Après le premier déploiement : données de démonstration et modèle (un clic)
 
-```bash
-NS="-n fraudguard"
-# Clients de démonstration : depuis un poste qui a les CSV Sparkov, avec un tunnel vers PostgreSQL
-kubectl $NS port-forward svc/postgres 5432:5432 &
-POSTGRES_HOST=localhost POSTGRES_PASSWORD=<secret> PGCRYPTO_KEY=<secret> CARD_SALT=<secret> \
-  python -m oltp.seed_clients data/fraudTrain.csv data/fraudTest.csv
-# Fiches de cartes dans Redis (lues dans PostgreSQL, depuis le cluster)
-kubectl $NS exec deploy/api -- python -m api.amorcer_redis --cartes
-# Modèle de M5 dans le registre : depuis un poste, avec un tunnel vers MLflow
-kubectl $NS port-forward svc/mlflow 5000:5000 &
-MLFLOW_TRACKING_URI=http://localhost:5000 python -m ml.train   # puis python -m ml.seuils (M5-05)
-kubectl $NS rollout restart deploy/api deploy/consommateur-score   # recharge le « champion »
-```
+Prérequis : un jeton Kaggle dans le secret **`KAGGLE_API_TOKEN`** (kaggle.com → *Settings → API Tokens → Generate*,
+collé directement dans GitHub). Puis **Actions → « amorçage » → Run workflow** (≈ 15 min ; `.github/workflows/amorcage.yml`) :
+
+1. télécharge Sparkov depuis Kaggle (`kartik2112/fraud-detection`), mis en cache pour les fois suivantes ;
+2. clients et cartes de démonstration dans PostgreSQL (`oltp.seed_clients`, sans doublon si on relance) ;
+3. fiches de cartes et 30 derniers jours de paiements dans Redis (`api.amorcer_redis`) ;
+4. entraîne le modèle, l'inscrit `champion` dans MLflow, puis les seuils (`ml.donnees`, `ml.train`, `ml.seuils`) ;
+   les rapports sont joints au run (artefact `rapports-modele`) ;
+5. redémarre l'API et le consommateur, puis vérifie que `/health` répond `"statut":"ok"` avec le modèle MLflow.
+
+Tout passe par des tunnels `kubectl port-forward` depuis le runner : aucune base n'est ouverte sur Internet. Décocher
+« modele » recharge seulement les données (le champion existant est gardé).
 
 Les utilisateurs de test du realm (`testeur`, `analyste`, `superviseur`, `admin-tech`) sont importés avec leurs mots
 de passe de démonstration. **Les changer** dans la console `https://auth.<domaine>/admin` avant de partager le lien.

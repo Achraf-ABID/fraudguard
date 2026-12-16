@@ -12,9 +12,6 @@
 name: amorçage
 
 on:
-  push:   # TEMPORAIRE : test de la branche avant relecture, retiré avant la fusion
-    branches: [feature/M2-amorcage-donnees-demo]
-    paths: [.github/workflows/amorcage.yml]
   workflow_dispatch:
     inputs:
       modele:
