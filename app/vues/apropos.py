@@ -8,7 +8,7 @@ design.entete("info", "À propos de FraudGuard",
               "Détection de fraude carte en temps réel · prototype universitaire, M2 IMSD", "lavande")
 
 design.grille(
-    design.kpi("bolt", "Décision", "< 200 ms", "au p95, avec trois raisons lisibles", "menthe"),
+    design.kpi("bolt", "Décision", "< 200 ms", "objectif au p95, avec trois raisons lisibles", "menthe"),
     design.kpi("bullseye-arrow", "Fraudes retrouvées", "99,5 %", "contre 67 % pour les règles, à alertes égales",
                "lavande"),
     design.kpi("coins", "Coût total", "−62 %", "seuils choisis par le coût plutôt qu'à 0,5", "peche"),
