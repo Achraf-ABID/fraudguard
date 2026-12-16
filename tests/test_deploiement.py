@@ -91,7 +91,8 @@ def _fusion(base: dict, sup: dict) -> dict:
 
 
 def test_profil_petit_serveur_tient_dans_un_serveur_2_coeurs():
-    """2 cœurs / 12 Go : la somme des CPU demandés doit laisser de la place à k3s, sinon des pods restent Pending."""
+    """Serveur réel : Azure E2as_v4, 2 cœurs / 16 Go. Les CPU demandés laissent de la place à k3s (sinon des pods
+    restent Pending) ; les limites mémoire laissent 4 Go au système et à k3s."""
     base = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
     petit = _fusion(base, yaml.safe_load((CHART / "values-petit-serveur.yaml").read_text(encoding="utf-8")))
     pods = [(petit["api"]["ressources"], petit["api"]["replicas"]), (petit["app"]["ressources"], petit["app"]["replicas"])]
@@ -105,7 +106,7 @@ def test_profil_petit_serveur_tient_dans_un_serveur_2_coeurs():
     cpu = sum(_cpu(r["requests"]["cpu"]) * n for r, n in pods)
     memoire_max = sum(_memoire(r["limits"]["memory"]) * n for r, n in pods)
     assert cpu <= 1.7, f"{cpu:.2f} cœur demandé"
-    assert memoire_max <= 9, f"{memoire_max:.1f} Go au maximum"
+    assert memoire_max <= 12, f"{memoire_max:.1f} Go au maximum"
     # les tas Java restent sous les limites de leur conteneur
     for nom, tas in (("kafka", "heap"), ("schemaRegistry", "heap"), ("keycloak", "heap")):
         valeur = petit[nom][tas].lower()

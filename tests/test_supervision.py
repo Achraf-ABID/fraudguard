@@ -1,7 +1,9 @@
 """Supervision (M2-14) : /metrics de l'API, retard Kafka, tableaux Grafana et déploiement."""
 
 import json
+import os
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -247,3 +249,19 @@ def test_grafana_integrable_dans_le_site():
     assert "GF_SECURITY_ALLOW_EMBEDDING" in gabarit
     compose = yaml.safe_load((RACINE / "deploy" / "compose" / "docker-compose.yml").read_text(encoding="utf-8"))
     assert compose["services"]["grafana"]["environment"]["GF_SECURITY_ALLOW_EMBEDDING"] == "true"
+
+
+def test_metriques_additionnees_entre_processus(tmp_path):
+    """Avec plusieurs processus uvicorn (api.processus), /metrics doit compter les décisions de TOUS les processus."""
+    import subprocess
+
+    env = {**os.environ, "PROMETHEUS_MULTIPROC_DIR": str(tmp_path)}
+    decider = ("from api import metriques; "
+               "metriques.decision_rendue('api', {'decision': 'accepter', 'latence_ms': 12.0})")
+    for _ in range(2):  # deux processus distincts, comme deux workers uvicorn
+        subprocess.run([sys.executable, "-c", decider], env=env, check=True, cwd=RACINE)
+    lire = ("from prometheus_client import generate_latest; from api import metriques; "
+            "print(generate_latest(metriques.registre()).decode())")
+    texte = subprocess.run([sys.executable, "-c", lire], env=env, check=True, cwd=RACINE,
+                           capture_output=True, text=True).stdout
+    assert re.search(r'fraudguard_decisions_total\{decision="accepter",source="api"\} 2\.0', texte), texte[:500]
