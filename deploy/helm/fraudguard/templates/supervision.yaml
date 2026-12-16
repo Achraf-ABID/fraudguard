@@ -223,6 +223,9 @@ spec:
               value: {{ $s.grafana.lectureSansCompte | quote }}
             - name: GF_AUTH_ANONYMOUS_ORG_ROLE
               value: Viewer
+            # le site intègre le tableau dans sa page Supervision (M4-15) : sinon X-Frame-Options le bloque
+            - name: GF_SECURITY_ALLOW_EMBEDDING
+              value: "true"
             - name: GF_USERS_ALLOW_SIGN_UP
               value: "false"
             - name: GF_ANALYTICS_REPORTING_ENABLED

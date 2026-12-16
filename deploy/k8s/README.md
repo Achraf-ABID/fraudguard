@@ -150,7 +150,19 @@ Tout passe par des tunnels `kubectl port-forward` depuis le runner : aucune base
 Les utilisateurs de test du realm (`testeur`, `analyste`, `superviseur`, `admin-tech`) sont importés avec leurs mots
 de passe de démonstration. **Les changer** dans la console `https://auth.<domaine>/admin` avant de partager le lien.
 
-## Vérifier
+## Vérifier : la recette automatique (M2-15)
+
+**Actions → « recette » → Run workflow** (≈ 1 min ; aussi lancée seule après chaque déploiement réussi sur `main`).
+`tests/recette/recette_en_ligne.py` joue chaque rôle sur le vrai serveur et vérifie 35 règles : HTTPS, Keycloak,
+`/health`, `/metrics` fermé, Grafana, jetons et 401, masquage par rôle, motif obligatoire, audit (motif et IP réelle),
+403 par rôle, seuils, RGPD, `/score` et sa latence. Rapport dans le résumé du run. **Rien n'est effacé ni modifié.**
+Après un changement de mots de passe dans Keycloak : secrets `RECETTE_MDP_TESTEUR`, `RECETTE_MDP_ANALYSTE`,
+`RECETTE_MDP_SUPERVISEUR`, `RECETTE_MDP_ADMIN` (sinon, ceux de démonstration du realm).
+
+Dernier résultat (16/12/2026) : 33 réussies, 0 échec, 2 à surveiller (graphe Neo4j pas encore construit par le
+batch M3-09 ; carte sans historique refusée par le modèle, voir M5).
+
+## Vérifier à la main
 
 ```bash
 kubectl -n fraudguard get pods                 # tout en Running / Ready
@@ -171,5 +183,6 @@ compte ; pour le modifier, `admin` avec le mot de passe `KEYCLOAK_ADMIN_PASSWORD
 | `neo4j-0` en `CrashLoopBackOff`, journal *Unrecognized setting … PASSWORD* | une variable `NEO4J_*` inconnue passée au conteneur : l'image la lit comme un réglage (le chart utilise `FG_MOT_DE_PASSE_NEO4J`) |
 | `mlflow-0` `OOMKilled` | processus « jobs » GenAI de MLflow 3 : `MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false` (déjà dans le chart) |
 | correction déployée mais le pod d'un StatefulSet garde l'ancienne version | Kubernetes ne remplace pas un pod de StatefulSet qui plante ; le workflow le supprime lui-même (étape « helm upgrade ») |
+| audit : IP en `10.42.x` au lieu de celle de l'utilisateur | ServiceLB de k3s masque l'adresse source ; `deploy/k8s/traefik-ip-client.yaml` (`externalTrafficPolicy: Local`, appliqué par le workflow) |
 | `helm upgrade` échoue | lire l'étape « Diagnostic » du run : pods, événements et journaux des pods en échec, sans secret |
 | connexion refusée par Keycloak (`redirect_uri`) | variable `FRAUDGUARD_DOMAINE` différente de l'adresse du site |

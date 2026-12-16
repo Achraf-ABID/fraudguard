@@ -239,3 +239,11 @@ def test_consommateur_ignore_un_message_illisible(capsys):
     faux = ConsommateurSansTopic(confluent_kafka.KafkaError._VALUE_DESERIALIZATION)
     assert lire_message(faux, set(), attente=0) is None
     assert "illisible" in capsys.readouterr().err
+
+
+def test_grafana_integrable_dans_le_site():
+    """M4-15 affiche le tableau dans la page Supervision : Grafana doit accepter d'être intégré (iframe)."""
+    gabarit = (CHART / "templates" / "supervision.yaml").read_text(encoding="utf-8")
+    assert "GF_SECURITY_ALLOW_EMBEDDING" in gabarit
+    compose = yaml.safe_load((RACINE / "deploy" / "compose" / "docker-compose.yml").read_text(encoding="utf-8"))
+    assert compose["services"]["grafana"]["environment"]["GF_SECURITY_ALLOW_EMBEDDING"] == "true"

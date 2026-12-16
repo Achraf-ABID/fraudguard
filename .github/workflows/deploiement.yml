@@ -161,6 +161,8 @@ jobs:
           cp oltp/schema.sql 01-schema.sql
           kubectl -n fraudguard create configmap fraudguard-init-postgres --from-file=00-keycloak.sql \
             --from-file=01-schema.sql --dry-run=client -o yaml | kubectl apply -f -
+          # Traefik garde l'IP réelle du client pour l'audit (M2-10) : deploy/k8s/traefik-ip-client.yaml
+          kubectl apply -f deploy/k8s/traefik-ip-client.yaml
           # Supervision (M2-14) : source de données et tableaux Grafana de deploy/grafana/
           kubectl -n fraudguard create configmap fraudguard-grafana \
             --from-file=source-prometheus.yml=deploy/grafana/provisioning/datasources/prometheus.yml \
