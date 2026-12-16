@@ -35,18 +35,19 @@ Chaque étape dit quoi faire, puis ce qu'on doit voir.
    Essai parlant : 950 $ en ligne à 2 h du matin, qui doit donner au moins un 3-D Secure.
 3. **Scénarios** : lancer les 5 scénarios un par un.
    Pour chaque étape, la page affiche la décision obtenue à côté de la décision attendue. Les 19 étapes sont conformes.
-   Le dernier scénario, « Très petits paiements de nuit », est une limite connue du modèle : c'est voulu qu'il passe.
+   L'avant-dernier scénario, « Très petits paiements de nuit », est une limite connue du modèle : c'est voulu qu'il passe.
 4. **Importer un fichier** : déposer un CSV au format Sparkov (par exemple un extrait de `fraudTest.csv` de Kaggle, 100 000 lignes et 20 Mo au maximum), puis « Analyser le fichier ».
    Le fichier est vérifié avant l'envoi. On obtient la répartition des décisions et, si la colonne `is_fraud` est présente, la précision et le rappel.
 
 ### Avec le compte analyste
 
-5. **Alertes** : ouvrir une alerte. On voit le score, les raisons, le contexte de la carte et l'historique.
+5. **Alertes** : ouvrir une alerte. On voit le score, les raisons et le contexte de la carte.
+   Les alertes viennent du flux Kafka : si la liste est vide, le simulateur de paiements n'a pas encore tourné. Un essai sur « Tester un paiement » ne crée pas d'alerte, sauf en mode démo.
    Choisir un verdict (fraude confirmée ou fausse alerte), ajouter un commentaire, puis « Enregistrer ». L'alerte change de statut.
-   « Bloquer la carte » bloque la carte en quelques secondes : le paiement suivant sur cette carte est refusé.
+   « Bloquer la carte » bloque la carte tout de suite : le paiement suivant sur cette carte est refusé.
 6. **Clients** : rechercher un client. Pour l'analyste, un motif de consultation est obligatoire. La fiche reste fermée tant qu'on n'active pas « Ouvrir la fiche ».
    Les données personnelles sont masquées selon le rôle. Chaque ouverture de fiche est tracée.
-7. **Réseau** : partir d'un numéro client ou du nom d'un commerçant pour voir les cartes, les clients et les commerçants liés (graphe Neo4j). « Élargi » ajoute un niveau de plus.
+7. **Réseau** : partir d'un numéro client ou du nom d'un commerçant pour voir les clients et les commerçants liés (graphe Neo4j). « Élargi » ajoute un niveau de plus.
 
 ### Avec le compte superviseur
 
@@ -56,18 +57,18 @@ Chaque étape dit quoi faire, puis ce qu'on doit voir.
 9. **Journal d'audit** : filtrer par action. On retrouve les étapes précédentes : l'ouverture de fiche (étape 6), le verdict (étape 5) et le changement de seuils (étape 8).
    Le journal est en ajout seul : rien ne peut y être modifié.
 10. **RGPD** : saisir un numéro de client, puis « Préparer l'export » pour télécharger toutes ses données.
-    L'effacement demande un motif. Ensuite, la fiche du client est anonymisée et l'effacement apparaît dans l'audit.
+    L'effacement demande un motif. Ensuite, le client n'existe plus (sa fiche est introuvable), ses paiements restent sans lien avec lui, et l'effacement apparaît dans l'audit.
 
 ### Avec le compte admin-tech
 
 11. Vérifier que le menu ne propose ni Alertes, ni Clients, ni Réseau : l'admin n'a aucun accès aux données clients.
-12. **Indicateurs** : les 9 indicateurs du tableau de bord Superset (agrégats par banque et par jour).
+12. **Indicateurs** : en local, un bouton ouvre le tableau de bord Superset et ses 9 indicateurs (agrégats par banque et par jour). Superset n'est pas encore déployé en ligne : la page l'indique. En mode démo, les indicateurs sont calculés sur les données fictives.
 13. **Supervision technique** : le tableau Grafana intégré au site (latence p95 de /score avec l'objectif de 200 ms, débit des décisions, retard Kafka).
     Pour voir les courbes bouger, lancer le test de charge : `locust -f tests/load/locustfile.py`.
 
 ## 4. Ce qu'on attend
 
-- Décision en moins de 200 ms au p95 (mesuré : 548 décisions par seconde, p95 à 150 ms, sur une seule machine).
+- Objectif : 500 décisions par seconde, p95 sous 200 ms. Premières mesures sur une machine de développement à 2 processeurs, avec le modèle à règles : 548 par seconde et 150 ms avec l'API en mémoire (objectif atteint), 361 par seconde et 250 ms avec Redis (objectif manqué, machine saturée). Sur le serveur en ligne (2 processeurs pour toute la plateforme, 16/12/2026) : 64,7 par seconde, la machine est la limite ; hors charge, une décision prend 23 ms au p95 dans l'API.
 - Au même nombre d'alertes, le modèle trouve 99,5 % des fraudes, contre 67 % pour les règles métier (période jamais vue).
 - Seuils réglés par le coût : coût total réduit de 62 % par rapport aux seuils 0,5 / 0,85.
 - Aucune page n'affiche de donnée personnelle non masquée sans que ce soit tracé.
