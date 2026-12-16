@@ -46,7 +46,16 @@ spec:
             - name: http
               containerPort: 8000
           {{- include "fg.envPython" . | nindent 10 }}
+            # processus uvicorn par pod (WEB_CONCURRENCY est lu par uvicorn) : /score calcule le modèle et SHAP
+            # en Python, un seul processus plafonne vers 60 décisions/s (M1-08)
+            - name: WEB_CONCURRENCY
+              value: {{ .Values.api.processus | quote }}
+            # compteurs Prometheus additionnés entre les processus (api/metriques.py)
+            - name: PROMETHEUS_MULTIPROC_DIR
+              value: /tmp/metriques
           {{- include "fg.securiteConteneur" . | nindent 10 }}
+          volumeMounts:
+            - { name: metriques, mountPath: /tmp/metriques }
           readinessProbe:
             httpGet: { path: /health, port: http }
             periodSeconds: 10
@@ -56,6 +65,9 @@ spec:
             periodSeconds: 20
           resources:
             {{- toYaml .Values.api.ressources | nindent 12 }}
+      volumes:
+        - name: metriques
+          emptyDir: {}   # vidé à chaque démarrage du pod, comme l'exige le mode multiprocessus de Prometheus
 {{- range $nom, $c := .Values.consommateurs }}
 {{- if $c.actif }}
 ---

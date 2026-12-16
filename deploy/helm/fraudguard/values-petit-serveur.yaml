@@ -1,6 +1,6 @@
 # =====================================================================
-#  Profil « petit serveur » : 2 cœurs et 12 à 16 Go. Utilisé sur Azure for Students
-#  (Standard_E2as_v4, 2 vCPU / 16 Go) ; convient aussi à Oracle Always Free (2 OCPU / 12 Go).
+#  Profil « petit serveur » : 2 cœurs et 16 Go. Utilisé sur Azure for Students (Standard_E2as_v4).
+#  Somme des limites mémoire ≈ 9,5 Go (vérifié par tests/test_deploiement.py).
 #  Activé par la variable GitHub FRAUDGUARD_VALEURS=values-petit-serveur.yaml.
 #  Budget (vérifié par tests/test_deploiement.py) : CPU demandé ≤ 1,7 cœur (k3s et le
 #  système gardent le reste), mémoire maximale ≤ 9 Go sur 12.
@@ -8,7 +8,8 @@
 
 api:
   replicas: 1
-  ressources: { requests: { cpu: 150m, memory: 384Mi }, limits: { memory: 768Mi } }
+  processus: 2   # un par cœur : 57 décisions/s mesurées avec 1 seul processus (M1-08, 16/12/2026)
+  ressources: { requests: { cpu: 150m, memory: 640Mi }, limits: { memory: 1280Mi } }   # le modèle chargé 2 fois
 
 consommateurs:
   score:

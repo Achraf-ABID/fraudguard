@@ -17,7 +17,7 @@ Le workflow tourne déjà sur chaque pull request : il construit et démarre les
 | Composant | Type | Exposé sur Internet ? |
 |---|---|---|
 | `app` (site Streamlit) | Deployment | oui : `https://<domaine>` |
-| `api` (FastAPI, 2 réplicas ; 1 sur le petit serveur) | Deployment | oui : `https://api.<domaine>` |
+| `api` (FastAPI, 2 réplicas ; 1 sur le petit serveur ; 2 processus uvicorn par pod, `api.processus`) | Deployment | oui : `https://api.<domaine>` |
 | `keycloak` (base PostgreSQL `keycloak`) | Deployment | oui : `https://auth.<domaine>` |
 | consommateurs `score` (M2-04) et `alertes` (M4-04) | Deployment | non |
 | `grafana` (tableaux de `deploy/grafana/`, lecture sans compte) | Deployment | oui : `https://grafana.<domaine>` |

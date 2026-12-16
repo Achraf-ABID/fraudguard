@@ -34,6 +34,7 @@ images:
 # Les services Python (même image fraudguard-python, commandes différentes)
 api:
   replicas: 2
+  processus: 2              # processus uvicorn par pod (chacun charge le modèle : compter la mémoire)
   ressources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
 
 consommateurs:
