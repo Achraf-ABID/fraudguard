@@ -370,10 +370,22 @@ Public. `200` si l'API répond, avec l'état des dépendances :
 { "statut": "ok", "dependances": { "modele": "lightgbm-fraudguard@3", "modele_source": "mlflow", "modele_secours": false, "redis": "ok" } }
 ```
 `statut` vaut `degrade` si Redis est injoignable ou si le modèle tourne en secours (`modele_secours: true`).
-`modele_source` : `mlflow`, `fichier` ou `regles`. PostgreSQL et Kafka seront ajoutés avec M2-14 (supervision).
+`modele_source` : `mlflow`, `fichier` ou `regles`. L'état de Kafka (retard du consommateur) est suivi par
+Prometheus et Grafana (M2-14, § 19), pas par `/health`.
 
 ### 19. `GET /metrics` — métriques Prometheus
-Texte Prometheus, **non exposé** sur l'adresse publique (réseau interne Kubernetes uniquement). Métriques : requêtes par endpoint et code, latence (`p50`, `p95`, `p99`), décisions par type, erreurs du modèle.
+Texte Prometheus, **non exposé** sur l'adresse publique : l'API répond 404 à toute requête qui porte
+`X-Forwarded-For` (ajouté par Traefik) ; Prometheus le lit directement sur le pod. Hors du contrat OpenAPI.
+Source : `api/metriques.py` ; tableaux : `deploy/grafana/`.
+
+| Métrique | Type | Étiquettes |
+|---|---|---|
+| `fraudguard_requetes_total` | compteur | `methode`, `route` (modèle : `/clients/{client_id}`, jamais l'identifiant), `code` |
+| `fraudguard_requete_duree_secondes` | histogramme (p50, p95, p99 dans Grafana) | `methode`, `route` |
+| `fraudguard_decisions_total` | compteur | `source` (`api` ou `kafka`), `decision` |
+| `fraudguard_decision_latence_secondes` | histogramme | `source` |
+| `fraudguard_modele_info` | jauge (1) | `version`, `source`, `secours` |
+| `fraudguard_kafka_retard_messages` | jauge | `groupe`, `topic`, `partition` (consommateur, port 9102) |
 
 ## 4. Webhook vers la banque (prévu, hors POC)
 Une alerte peut être envoyée en `POST` vers une URL configurée par banque, avec le même document que `GET /alerts/{id}`, signé (`X-FraudGuard-Signature`, HMAC-SHA256).

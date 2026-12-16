@@ -1,0 +1,17 @@
+# Prometheus pour docker compose (M2-14). En local, l'API et le consommateur tournent
+# sur la machine (uvicorn / python -m api.consumer) : Prometheus les lit via host.docker.internal.
+# Sur Kubernetes, la configuration est dans le chart (templates/supervision.yaml).
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: api
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+  - job_name: consommateur-score
+    static_configs:
+      - targets: ["host.docker.internal:9102"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

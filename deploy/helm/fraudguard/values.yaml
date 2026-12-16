@@ -41,6 +41,7 @@ consommateurs:
   score:
     actif: true
     commande: ["python", "-m", "api.consumer"]
+    metriques: 9102           # débit, latence et retard Kafka pour Prometheus (M2-14)
     ressources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
   # « decisions » -> alertes MongoDB (M4-04)
   alertes:
@@ -98,3 +99,16 @@ keycloak:
   image: quay.io/keycloak/keycloak:26.0
   heap: 768m
   ressources: { requests: { cpu: 250m, memory: 768Mi }, limits: { memory: 1536Mi } }
+
+# Supervision (M2-14) : Prometheus lit l'API et le consommateur, Grafana sur grafana.<domaine>
+supervision:
+  actif: true
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    retention: 7d
+    taille: 2Gi
+    ressources: { requests: { cpu: 50m, memory: 192Mi }, limits: { memory: 512Mi } }
+  grafana:
+    image: grafana/grafana:11.4.0
+    lectureSansCompte: true     # tableaux visibles sans compte (lecture seule) ; admin = mot de passe Keycloak
+    ressources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 384Mi } }

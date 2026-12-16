@@ -2,6 +2,7 @@
 #  - Pull request : construit les deux images (sans les publier), les démarre, vérifie le chart.
 #  - Push sur main : publie les images sur ghcr.io, puis déploie si le cluster est configuré
 #    (secret KUBECONFIG + variable FRAUDGUARD_DOMAINE ; guide : deploy/k8s/README.md).
+#    Sans eux : avertissement sur un push, échec si lancé à la main (Run workflow).
 name: deploiement
 
 on:
@@ -113,8 +114,14 @@ jobs:
         id: pret
         run: |
           if [ -z "$KUBECONFIG_CONTENU" ] || [ -z "$DOMAINE" ]; then
-            echo "Pas de secret KUBECONFIG ou de variable FRAUDGUARD_DOMAINE : déploiement ignoré (deploy/k8s/README.md)."
+            manque=""
+            [ -z "$KUBECONFIG_CONTENU" ] && manque="secret KUBECONFIG"
+            [ -z "$DOMAINE" ] && manque="${manque:+$manque et }variable FRAUDGUARD_DOMAINE"
+            # Visible dans le résumé du run : un déploiement sauté ne doit plus passer pour un succès silencieux
+            echo "::warning::Déploiement ignoré : $manque absent(e) des réglages Actions du dépôt (deploy/k8s/README.md)."
             echo "ok=false" >> "$GITHUB_OUTPUT"
+            # Lancé à la main, l'utilisateur veut déployer : échec explicite plutôt qu'un faux succès
+            [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && exit 1
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
@@ -154,6 +161,13 @@ jobs:
           cp oltp/schema.sql 01-schema.sql
           kubectl -n fraudguard create configmap fraudguard-init-postgres --from-file=00-keycloak.sql \
             --from-file=01-schema.sql --dry-run=client -o yaml | kubectl apply -f -
+          # Supervision (M2-14) : source de données et tableaux Grafana de deploy/grafana/
+          kubectl -n fraudguard create configmap fraudguard-grafana \
+            --from-file=source-prometheus.yml=deploy/grafana/provisioning/datasources/prometheus.yml \
+            --from-file=fournisseur-tableaux.yml=deploy/grafana/provisioning/dashboards/fraudguard.yml \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n fraudguard create configmap fraudguard-grafana-tableaux --from-file=deploy/grafana/tableaux/ \
+            --dry-run=client -o yaml | kubectl apply -f -
       - name: helm upgrade
         if: steps.pret.outputs.ok == 'true'
         run: |
@@ -165,13 +179,48 @@ jobs:
             --set tls.email="${{ vars.LETSENCRYPT_EMAIL }}" \
             --set images.python.depot="ghcr.io/$proprietaire/fraudguard-python" --set images.python.tag="${{ github.sha }}" \
             --set images.app.depot="ghcr.io/$proprietaire/fraudguard-app" --set images.app.tag="${{ github.sha }}" \
-            --wait --timeout 20m
+            --wait --timeout 20m &
+          helm_pid=$!
+          # Kubernetes ne remplace jamais tout seul le pod d'un StatefulSet qui plante en boucle avec l'ancienne
+          # version (doc « Forced rollback ») : une correction resterait sans effet. Une fois les nouveaux
+          # manifestes appliqués, on supprime ces pods-là ; le StatefulSet les recrée avec la nouvelle version.
+          sleep 45
+          for sts in $(kubectl -n fraudguard get statefulsets -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.currentRevision}{" "}{.status.updateRevision}{"\n"}{end}' | awk '$2 != $3 {print $1}'); do
+            # pas prêt ET déjà redémarré : il plante (CrashLoopBackOff, OOMKilled, Error…), il ne démarre pas
+            etat=$(kubectl -n fraudguard get pod "$sts-0" -o jsonpath='{.status.containerStatuses[0].ready} {.status.containerStatuses[0].restartCount}' 2>/dev/null || true)
+            if [ "${etat%% *}" = "false" ] && [ "${etat##* }" -gt 0 ] 2>/dev/null; then
+              echo "::notice::$sts-0 plante sur l'ancienne version ($etat) : recréé avec la nouvelle"
+              kubectl -n fraudguard delete pod "$sts-0" --wait=false || true
+            fi
+          done
+          wait "$helm_pid"
       - name: Vérification en ligne
         if: steps.pret.outputs.ok == 'true'
         run: |
           for i in $(seq 1 30); do
-            curl -fsS "https://api.$DOMAINE/health" && exit 0
+            if curl -fsS "https://api.$DOMAINE/health"; then
+              # /metrics ne doit jamais répondre depuis Internet (docs/api.md § 19)
+              code=$(curl -s -o /dev/null -w '%{http_code}' "https://api.$DOMAINE/metrics")
+              [ "$code" = "404" ] || { echo "::error::/metrics répond $code depuis Internet"; exit 1; }
+              curl -fsS "https://grafana.$DOMAINE/api/health" || echo "::warning::Grafana ne répond pas encore"
+              exit 0
+            fi
             sleep 10
           done
           kubectl -n fraudguard get pods
           exit 1
+      - name: Diagnostic (en cas d'échec)
+        # Ce qu'il faut pour comprendre un échec sans se connecter au serveur. N'affiche aucun secret :
+        # describe montre les références secretKeyRef, jamais les valeurs ; les journaux n'en contiennent pas.
+        if: failure() && steps.pret.outputs.ok == 'true'
+        run: |
+          kubectl -n fraudguard get pods -o wide || true
+          kubectl -n fraudguard get events --sort-by=.lastTimestamp | tail -30 || true
+          # pods pas prêts ou qui ont redémarré
+          for pod in $(kubectl -n fraudguard get pods --no-headers | awk '{split($2, n, "/"); if (n[1] != n[2] || $4 + 0 > 0) print $1}'); do
+            echo "::group::$pod"
+            kubectl -n fraudguard describe pod "$pod" | sed -n '/^State:/,/^Ready:/p;/^    State:/,/^    Ready:/p;/^Events:/,$p' || true
+            echo "--- journal"; kubectl -n fraudguard logs "$pod" --tail=40 --all-containers || true
+            echo "--- journal du démarrage précédent"; kubectl -n fraudguard logs "$pod" --tail=40 --all-containers --previous 2>/dev/null || true
+            echo "::endgroup::"
+          done

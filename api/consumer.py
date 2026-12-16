@@ -8,7 +8,7 @@ Les alertes (decision != accepter) sont lues ensuite par M4-04.
 Lancer (services de deploy/compose démarrés) :
     python -m api.consumer
 Variables : KAFKA_BOOTSTRAP (localhost:9092), SCHEMA_REGISTRY_URL (http://localhost:8081),
-            SEUIL_3DS, SEUIL_REFUS.
+            SEUIL_3DS, SEUIL_REFUS, METRIQUES_PORT (9102, métriques Prometheus : débit, latence, retard Kafka).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import statistics
 import sys
 import time
 
+from api import metriques
 from api.cartes import EtatCartesMemoire
 from api.decision import decider, seuils_par_defaut
 from api.schemas import Transaction
@@ -62,8 +63,38 @@ class Latences:
         return f"{self.total} transactions traitées — latence p95 {p95:.1f} ms"
 
 
+def lire_message(consommateur, deja_signale: set[int], attente: float = 5.0):
+    """poll() sans jamais arrêter le consommateur sur une erreur de lecture.
+
+    DeserializingConsumer.poll lève ConsumeError au lieu de renvoyer le message en erreur. Cas
+    typique d'un cluster neuf : le topic « transactions » n'existe pas tant qu'aucun paiement n'a
+    été produit (UNKNOWN_TOPIC_OR_PART) ; on attend au lieu de redémarrer en boucle. Chaque type
+    d'erreur n'est affiché qu'une fois, pour ne pas noyer le journal.
+    """
+    from confluent_kafka import KafkaError
+    from confluent_kafka.error import ConsumeError
+
+    try:
+        return consommateur.poll(1.0)
+    except ConsumeError as exc:
+        if exc.code not in deja_signale:
+            deja_signale.add(exc.code)
+            if exc.code == KafkaError.UNKNOWN_TOPIC_OR_PART:
+                print("Topic « transactions » pas encore créé : en attente du premier paiement", file=sys.stderr)
+            else:
+                print(f"Message illisible ignoré : {exc}", file=sys.stderr)
+        if exc.code == KafkaError.UNKNOWN_TOPIC_OR_PART:
+            time.sleep(attente)
+        return None
+
+
 def main() -> int:  # pragma: no cover - nécessite Kafka
-    from confluent_kafka import DeserializingConsumer, Producer
+    from confluent_kafka import (
+        DeserializingConsumer,
+        KafkaException,
+        Producer,
+        TopicPartition,
+    )
     from confluent_kafka.schema_registry import SchemaRegistryClient
     from confluent_kafka.schema_registry.avro import AvroDeserializer
     from confluent_kafka.serialization import StringDeserializer
@@ -94,6 +125,23 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
     if etat["secours"]:
         print(f"Modèle indisponible ({etat['erreur']}) : règles en secours", file=sys.stderr)
     latences = Latences()
+    from prometheus_client import start_http_server
+
+    start_http_server(int(os.getenv("METRIQUES_PORT", "9102")))  # lu par Prometheus (M2-14)
+    metriques.modele_servi(modele.version, etat)
+
+    def fin(topic: str, partition: int) -> int:
+        return consommateur.get_watermark_offsets(TopicPartition(topic, partition), timeout=2, cached=False)[1]
+
+    def position(topic: str, partition: int) -> int:
+        tp = TopicPartition(topic, partition)
+        if (pos := consommateur.position([tp])[0].offset) >= 0:  # dernier message lu + 1
+            return pos
+        if (valide := consommateur.committed([tp], timeout=2)[0].offset) >= 0:  # rien lu depuis le démarrage
+            return valide
+        return consommateur.get_watermark_offsets(tp, timeout=2, cached=False)[0]  # groupe neuf : début du topic
+
+    retard = metriques.RetardKafka("fraudguard-score", fin, position)
     journal = None
     if os.getenv("MONGO_URL"):  # historique client et chiffres du jour (M2-08)
         from api.depots_mongo import Mongo
@@ -101,9 +149,14 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
         journal = Mongo()
         journal.creer_index()
     print(f"En écoute sur « transactions » ({bootstrap}), modèle {modele.version}, seuils {seuils}")
+    deja_signale: set[int] = set()
     try:
         while True:
-            msg = consommateur.poll(1.0)
+            try:
+                retard.mettre_a_jour([(tp.topic, tp.partition) for tp in consommateur.assignment()])
+            except KafkaException as exc:  # la supervision ne doit jamais arrêter les décisions
+                print(f"Retard Kafka non mesuré : {exc}", file=sys.stderr)
+            msg = lire_message(consommateur, deja_signale)
             if msg is None:
                 continue
             if msg.error():
@@ -112,6 +165,7 @@ def main() -> int:  # pragma: no cover - nécessite Kafka
             sortie = traiter(msg.value(), cartes, modele, seuils)
             producteur.produce("decisions", key=sortie["card_id"], value=json.dumps(sortie, ensure_ascii=False))
             producteur.poll(0)
+            metriques.decision_rendue("kafka", sortie)
             if journal is not None:
                 journal.enregistrer({**sortie, "decide_le": int(time.time() * 1000)})
             consommateur.commit(message=msg, asynchronous=True)

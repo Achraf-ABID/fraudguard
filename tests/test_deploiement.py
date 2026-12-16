@@ -90,8 +90,8 @@ def _fusion(base: dict, sup: dict) -> dict:
         k: v for k, v in base.items() if k not in sup}
 
 
-def test_profil_petit_serveur_tient_dans_oracle_always_free():
-    """2 OCPU / 12 Go : la somme des CPU demandés doit laisser de la place à k3s, sinon des pods restent Pending."""
+def test_profil_petit_serveur_tient_dans_un_serveur_2_coeurs():
+    """2 cœurs / 12 Go : la somme des CPU demandés doit laisser de la place à k3s, sinon des pods restent Pending."""
     base = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
     petit = _fusion(base, yaml.safe_load((CHART / "values-petit-serveur.yaml").read_text(encoding="utf-8")))
     pods = [(petit["api"]["ressources"], petit["api"]["replicas"]), (petit["app"]["ressources"], petit["app"]["replicas"])]
@@ -100,6 +100,8 @@ def test_profil_petit_serveur_tient_dans_oracle_always_free():
                                                    "keycloak")]
     if petit["neo4j"]["actif"]:
         pods.append((petit["neo4j"]["ressources"], 1))
+    if petit["supervision"]["actif"]:  # Prometheus + Grafana (M2-14)
+        pods += [(petit["supervision"][n]["ressources"], 1) for n in ("prometheus", "grafana")]
     cpu = sum(_cpu(r["requests"]["cpu"]) * n for r, n in pods)
     memoire_max = sum(_memoire(r["limits"]["memory"]) * n for r, n in pods)
     assert cpu <= 1.7, f"{cpu:.2f} cœur demandé"
@@ -109,3 +111,22 @@ def test_profil_petit_serveur_tient_dans_oracle_always_free():
         valeur = petit[nom][tas].lower()
         tas_go = float(valeur[:-1]) / (1024 if valeur.endswith("m") else 1)
         assert tas_go < _memoire(petit[nom]["ressources"]["limits"]["memory"]), nom
+
+
+def test_neo4j_ne_recoit_aucune_variable_neo4j_inconnue():
+    """L'image Neo4j lit chaque variable NEO4J_* comme un réglage : NEO4J_PASSWORD (réglage « password »
+    inconnu) l'empêche de démarrer. Seules NEO4J_AUTH et les réglages server_* sont permis."""
+    gabarit = (CHART / "templates" / "stockages.yaml").read_text(encoding="utf-8")
+    bloc = gabarit[gabarit.index('"nom" "neo4j"'):]
+    noms = re.findall(r'"name" "(NEO4J_[A-Za-z_]+)"', bloc)
+    assert noms and all(n == "NEO4J_AUTH" or n.startswith("NEO4J_server_") for n in noms), noms
+
+
+def test_sonde_mlflow_passe_le_controle_d_hote():
+    """MLflow (--allowed-hosts) refuse l'en-tête Host « IP-du-pod:5000 » envoyé par Kubernetes : la sonde
+    doit annoncer un hôte autorisé, sinon le pod n'est jamais prêt."""
+    gabarit = (CHART / "templates" / "stockages.yaml").read_text(encoding="utf-8")
+    bloc = gabarit[gabarit.index('"nom" "mlflow"'):gabarit.index('"nom" "neo4j"')]
+    assert '"--allowed-hosts"' in bloc and '"name" "Host" "value" "localhost"' in bloc
+    # et sans les processus « jobs » de MLflow 3, qui le faisaient tuer faute de mémoire (OOMKilled)
+    assert '"MLFLOW_SERVER_ENABLE_JOB_EXECUTION" "value" "false"' in bloc
