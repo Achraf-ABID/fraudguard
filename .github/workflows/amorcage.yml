@@ -78,7 +78,7 @@ jobs:
 
       - name: Sparkov en cache ?
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             data/fraudTrain.csv
@@ -92,6 +92,15 @@ jobs:
         run: |
           kaggle datasets download kartik2112/fraud-detection -p data --unzip
           ls -la data
+
+      - name: Mise en cache de Sparkov (même si la suite échoue)
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/fraudTrain.csv
+            data/fraudTest.csv
+          key: sparkov-kartik2112-fraud-detection-v1
 
       - name: Contrôle des fichiers (docs/donnees.md)
         run: |
