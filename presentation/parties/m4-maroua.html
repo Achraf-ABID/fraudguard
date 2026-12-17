@@ -1,38 +1,152 @@
-<!-- Partie M4 · Maroua · site web, alertes et analytique. Modifier librement ; règles dans presentation/README.md. -->
+<!-- Partie M4 · Maroua · site web, alertes et analytique (2 slides principales + 5 pages de détail cachées). Modifier librement ; règles dans presentation/README.md. -->
+
+<style>
+.slide.m4{--accent:#B23A6B;--accent-clair:#F8E4EC}
+.m4 .carte[role=button]{cursor:pointer;transition:border-color .2s,transform .2s,box-shadow .2s}
+.m4 .carte[role=button]:hover{border-color:var(--c);transform:translateY(-4px);box-shadow:0 12px 24px rgba(20,33,61,.12)}
+.m4 .carte h3 span{color:var(--c)}
+.m4 a.site{display:inline-flex;align-self:flex-start;width:fit-content;align-items:center;gap:14px;margin-top:28px;padding:14px 28px;border-radius:999px;background:var(--c);color:#fff;font-size:26px;font-weight:600;text-decoration:none}
+.m4 a.site:hover{filter:brightness(.92)}
+.m4 a.url{color:var(--c);font-size:24px;overflow-wrap:anywhere}
+.m4 .pages th,.m4 .pages td{padding:5px 14px}
+.m4 .code{font-family:'JetBrains Mono',Consolas,monospace;font-size:22px;color:var(--encre)}
+</style>
 
 <section class="slide m4" id="m4-role" data-kind="main">
 <p class="sur">Partie M4 · Site web, alertes et analytique · Maroua</p>
 <h2>Montrer les décisions aux analystes</h2>
-<p class="chapeau">Un site Streamlit qui ne parle qu’à l’API : c’est l’API qui décide ce que chaque rôle voit.</p>
+<p class="chapeau">Un site Streamlit qui ne parle qu’à l’API : c’est l’API qui décide ce que chaque rôle voit. <span style="color:var(--discret)">Cliquer sur une carte pour le détail.</span></p>
 <div class="cartes m4">
-<div class="carte anim d1"><p>M4-02</p><h3>Site Streamlit</h3><p>Connexion Keycloak (code + PKCE), déconnexion après 15 minutes sans action, bandeau « données fictives ».</p></div>
-<div class="carte anim d1"><p>M4-03 · M4-05 à M4-12</p><h3>10 pages</h3><p>Accueil, alertes, clients, réseau, tests, import, réglages, audit, RGPD : toutes branchées sur l’API.</p></div>
-<div class="carte anim d2"><p>M4-01 · M4-04</p><h3>Alertes</h3><p>Contrat JSON Schema ; une alerte MongoDB par paiement en 3-D Secure ou refusé, sans doublon.</p></div>
-<div class="carte anim d2"><p>M4-11</p><h3>Superset</h3><p>9 indicateurs : paiements, taux de fraude, coût, latence p95, décisions, précision et rappel du modèle.</p></div>
-<div class="carte anim d3"><p>RGPD, avec M2</p><h3>Dossier RGPD</h3><p>Registre des traitements, mesures de protection, droits des personnes, analyse d’impact.</p></div>
-<div class="carte anim d3"><p>M4-16</p><h3>Version de secours</h3><p>Le site en mode démo, pages 1 à 4, sur Streamlit Community Cloud si la plateforme ne répond pas.</p></div>
+<div class="carte anim d1" role="button" tabindex="0" data-go="m4-d-connexion"><p>M4-02</p><h3>Site Streamlit <span>→</span></h3><p>Connexion Keycloak (code + PKCE), déconnexion après 15 minutes sans action, bandeau « données fictives ».</p></div>
+<div class="carte anim d1" role="button" tabindex="0" data-go="m4-pages"><p>M4-03 · M4-05 à M4-15</p><h3>14 pages <span>→</span></h3><p>Surveillance, test du modèle, supervision et aide. Le site ne lit jamais une base lui-même.</p></div>
+<div class="carte anim d2" role="button" tabindex="0" data-go="m4-d-alertes"><p>M4-01 · M4-04</p><h3>Alertes <span>→</span></h3><p>Contrat JSON Schema ; une alerte MongoDB par paiement en 3‑D Secure ou refusé, sans doublon.</p></div>
+<div class="carte anim d2" role="button" tabindex="0" data-go="m4-d-superset"><p>M4-11</p><h3>Superset <span>→</span></h3><p>9 indicateurs : paiements, taux de fraude, coût, latence p95, décisions, précision et rappel du modèle.</p></div>
+<div class="carte anim d3" role="button" tabindex="0" data-go="m4-d-rgpd"><p>RGPD, avec M2</p><h3>Dossier RGPD <span>→</span></h3><p>Registre des traitements, mesures de protection, droits des personnes, analyse d’impact.</p></div>
+<div class="carte anim d3" role="button" tabindex="0" data-go="m4-d-secours"><p>M4-16</p><h3>Version de secours <span>→</span></h3><p>Le site complet en mode démo, sur Streamlit Community Cloud si la plateforme ne répond pas.</p></div>
 </div>
-<aside>Ma partie est ce que voient les analystes. Le site Streamlit se connecte par Keycloak et se déconnecte seul après 15 minutes. Il ne fait jamais de masquage lui-même : il affiche ce que l’API lui renvoie. Le service des alertes lit les décisions dans Kafka et crée une alerte dans MongoDB pour chaque paiement en 3-D Secure ou refusé, selon un contrat JSON Schema. Superset présente 9 indicateurs à partir de l’entrepôt de Manel. J’ai aussi rédigé le dossier RGPD avec Achraf, et préparé une version de secours en ligne pour la soutenance.</aside>
+<a class="site anim d3" href="https://fraudguard-maroua.streamlit.app" target="_blank" rel="noopener">Ouvrir le site de démonstration ↗</a>
+<aside>Ma partie est ce que voient les analystes. Le site Streamlit se connecte par Keycloak et se déconnecte seul après 15 minutes. Il ne fait jamais de masquage lui-même : il affiche ce que l’API lui renvoie. Le service des alertes lit les décisions dans Kafka et crée une alerte dans MongoDB pour chaque paiement en 3‑D Secure ou refusé, selon un contrat JSON Schema. Superset présente 9 indicateurs à partir de l’entrepôt de Manel. J’ai aussi rédigé le dossier RGPD avec Achraf, et préparé une version de secours en ligne pour la soutenance.</aside>
 </section>
 
 <section class="slide m4" id="m4-pages" data-kind="main">
 <p class="sur">Partie M4 · Site web, alertes et analytique · Maroua</p>
-<h2>10 pages, chacune réservée à un rôle</h2>
-<p class="chapeau">Le menu n’affiche que les pages autorisées ; chaque page revérifie le rôle, et l’API aussi. Palette pastel, police Plus Jakarta Sans.</p>
+<h2>14 pages, chacune avec son rôle minimum</h2>
+<p class="chapeau">Le menu n’affiche que les pages autorisées ; chaque page revérifie le rôle, et l’API aussi. Palette pastel, police Plus Jakarta Sans.</p>
 <div style="margin-top:32px" class="anim d1">
-<table>
+<table class="pages">
 <tr><th style="width:26%">Page</th><th style="width:32%">Rôle minimum</th><th>Appel à l’API</th></tr>
-<tr><td class="fort">Accueil</td><td>tous, admin compris</td><td>GET /stats/today</td></tr>
-<tr><td class="fort">Alertes</td><td>testeur ; traiter : analyste</td><td>/alerts, /cards/{id}/block</td></tr>
-<tr><td class="fort">Clients</td><td>testeur ; motif pour l’analyste</td><td>/clients, /cards/{id}/profile</td></tr>
+<tr><td class="fort">Tableau de bord</td><td>tous, admin compris</td><td>GET /stats/today</td></tr>
+<tr><td class="fort">Indicateurs</td><td>tous, admin compris</td><td>aucun : lien vers Superset</td></tr>
+<tr><td class="fort">Alertes</td><td>testeur ; traiter : analyste</td><td>/alerts, /cards/{id}/block</td></tr>
+<tr><td class="fort">Clients</td><td>testeur ; motif pour l’analyste</td><td>/clients, /cards/{id}/profile</td></tr>
 <tr><td class="fort">Réseau</td><td>testeur</td><td>GET /graph/{id}</td></tr>
-<tr><td class="fort">Tester un paiement</td><td>testeur</td><td>POST /score</td></tr>
-<tr><td class="fort">Scénarios</td><td>testeur</td><td>POST /score</td></tr>
+<tr><td class="fort">Tester un paiement, Scénarios</td><td>testeur</td><td>POST /score</td></tr>
 <tr><td class="fort">Importer un fichier</td><td>testeur</td><td>POST /upload</td></tr>
 <tr><td class="fort">Réglages des seuils</td><td>superviseur</td><td>/config/thresholds (simulation d’abord)</td></tr>
 <tr><td class="fort">Journal d’audit</td><td>superviseur</td><td>GET /audit</td></tr>
 <tr><td class="fort">RGPD</td><td>superviseur</td><td>/rgpd/{id}/export, /rgpd/{id}/erase</td></tr>
+<tr><td class="fort">Supervision technique</td><td>tous, admin compris</td><td>aucun : tableau Grafana intégré</td></tr>
+<tr><td class="fort">Guide de test, À propos</td><td>tous, admin compris</td><td>aucun</td></tr>
 </table>
 </div>
-<aside>Le site a 10 pages. Chacune a un rôle minimum : le testeur peut tester le modèle, lire les alertes et importer un fichier ; l’analyste traite les alertes et bloque une carte ; le superviseur règle les seuils, lit l’audit et traite les demandes RGPD. Le menu cache les pages interdites, la page revérifie, et l’API refuse de toute façon. Chaque page correspond à un appel de l’API décrit dans le contrat d’Achraf.</aside>
+<aside>Le site a 14 pages. Chacune a un rôle minimum : le testeur peut tester le modèle, lire les alertes et importer un fichier ; l’analyste traite les alertes et bloque une carte ; le superviseur règle les seuils, lit l’audit et traite les demandes RGPD. Le menu cache les pages interdites, la page revérifie, et l’API refuse de toute façon. Les pages de données passent toutes par l’API, selon le contrat d’Achraf ; Indicateurs et Supervision renvoient vers Superset et Grafana.</aside>
+</section>
+
+<!-- ===================== Pages de détail ===================== -->
+
+<section class="slide m4" id="m4-d-connexion" data-kind="detail" data-parent="m4-role">
+<p class="sur">M4-02 · Connexion au site</p>
+<h2>Le mot de passe n’est jamais saisi sur le site</h2>
+<div class="etapes">
+<div class="etape anim d1"><p>1</p><b>Se connecter</b><p>le site renvoie vers la page Keycloak</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d2"><p>2</p><b>Keycloak</b><p>vérifie le mot de passe, renvoie un code (flux code + PKCE)</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d3"><p>3</p><b>Jeton</b><p>valable 5 min, renouvelé tout seul</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d4"><p>4</p><b>Menu</b><p>seulement les pages permises par le rôle</p></div>
+</div>
+<div class="deux" style="margin-top:32px">
+<div class="encart anim d3" style="width:540px"><h4>15 minutes sans action</h4><p>Déconnexion automatique, côté site et côté Keycloak.</p></div>
+<div class="encart anim d4" style="width:540px"><h4>Trois verrous</h4><p>Le menu cache, la page revérifie, l’API refuse : le site ne décide jamais seul.</p></div>
+<div class="encart anim d5" style="width:536px"><h4>Bandeau « données fictives »</h4><p>Sparkov est synthétique : on le rappelle sur chaque page.</p></div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m4-d-alertes">Suivant : les alertes →</span></div>
+<aside>Pour se connecter, le site renvoie vers la page de Keycloak : le mot de passe n’est jamais tapé sur le site. Keycloak renvoie un code, échangé contre un jeton de 5 minutes, renouvelé automatiquement. Le menu n’affiche que les pages permises par le rôle. Après 15 minutes sans action, on est déconnecté. Il y a trois verrous : le menu, la page elle-même, et surtout l’API, qui refuse de toute façon.</aside>
+</section>
+
+<section class="slide m4" id="m4-d-alertes" data-kind="detail" data-parent="m4-role">
+<p class="sur">M4-01 · M4-04 · Service des alertes</p>
+<h2>Une alerte par paiement suspect, jamais deux</h2>
+<div class="etapes">
+<div class="etape anim d1"><p>1</p><b>Décision (M2)</b><p>le consommateur Kafka note le paiement et publie dans decisions</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d2"><p>2</p><b>Service alertes</b><p>ignore « accepter » ; garde 3‑D Secure et refus</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d3"><p>3</p><b>MongoDB</b><p>alerte au format du contrat JSON Schema</p></div>
+<div class="fleche">→</div>
+<div class="etape anim d4"><p>4</p><b>Page Alertes</b><p>l’analyste la traite (PATCH /alerts/{id})</p></div>
+</div>
+<div class="deux" style="margin-top:32px">
+<div class="encart anim d3" style="width:540px"><h4>Sans doublon</h4><p>Index unique (banque, paiement) : si Kafka rejoue un message, pas de deuxième alerte.</p></div>
+<div class="encart anim d4" style="width:540px"><h4>Rien de perdu</h4><p>Le message Kafka n’est validé qu’après l’écriture dans MongoDB.</p></div>
+<div class="encart anim d5" style="width:536px"><h4>Pourquoi MongoDB</h4><p>Une alerte est un document complet : raisons, seuils et suivi réunis, lus en une fois, sans jointure.</p></div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m4-d-superset">Suivant : Superset →</span></div>
+<aside>Le consommateur d’Achraf note chaque paiement du flux, avec le même code que /score, et publie la décision dans Kafka. Mon service lit ces décisions. Il ignore les paiements acceptés et crée une alerte dans MongoDB pour chaque 3‑D Secure ou refus, au format de mon contrat JSON Schema. Un index unique empêche les doublons si Kafka rejoue un message, et le message n’est validé qu’après l’écriture : rien n’est perdu. MongoDB convient parce qu’une alerte est un document imbriqué : ses raisons, ses seuils, le contexte de la carte et son suivi sont rangés ensemble et lus en une fois, sans jointure, comme vu dans le cours sur les bases document. Le contrat JSON Schema fixe les champs permis.</aside>
+</section>
+
+<section class="slide m4" id="m4-d-superset" data-kind="detail" data-parent="m4-role">
+<p class="sur">M4-11 · Tableau de bord Superset</p>
+<h2>9 indicateurs, sans aucune donnée client</h2>
+<p class="chapeau">Gold (S3) → entrepôt PostgreSQL de Manel → Superset, en lecture seule.</p>
+<div class="deux">
+<div style="width:1000px" class="anim d1">
+<table>
+<tr><th style="width:40%">Chiffres clés</th><th>Graphiques</th></tr>
+<tr><td>Paiements analysés</td><td>Paiements et décisions par jour</td></tr>
+<tr><td>Taux de fraude</td><td>Taux de 3‑D Secure et de refus</td></tr>
+<tr><td>Coût total estimé</td><td>Où se trouve la fraude (par catégorie)</td></tr>
+<tr><td>Latence p95 (objectif 200 ms)</td><td>Précision et rappel du modèle, par version</td></tr>
+<tr><td></td><td>Montants de fraude bloqués et manqués</td></tr>
+</table>
+</div>
+<div class="col" style="width:616px">
+<div class="encart anim d2"><h4>Définis une seule fois</h4><p>Dans superset/indicateurs.py ; un test vérifie qu’aucun n’utilise une colonne absente ou une donnée personnelle.</p></div>
+<div class="encart anim d3"><h4>Rôle superset_lecture</h4><p>Superset lit l’entrepôt et rien d’autre : que des agrégats par banque et par jour.</p></div>
+</div>
+</div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m4-d-rgpd">Suivant : le dossier RGPD →</span></div>
+<aside>Le tableau de bord Superset sert aux métiers, c’est l’étape d’exposition du cours. Il a 9 indicateurs : quatre chiffres clés, dont le taux de fraude et la latence p95, et cinq graphiques sur les décisions, la fraude par catégorie et la qualité du modèle. Ils sont définis une seule fois dans le code, et un test vérifie qu’aucun n’utilise de donnée personnelle. Superset se connecte en lecture seule à l’entrepôt de Manel.</aside>
+</section>
+
+<section class="slide m4" id="m4-d-rgpd" data-kind="detail" data-parent="m4-role">
+<p class="sur">Dossier RGPD · avec Achraf</p>
+<h2>Écrit comme si une vraie banque l’utilisait</h2>
+<div style="margin-top:32px" class="anim d1">
+<table>
+<tr><th style="width:32%">Document</th><th style="width:18%">Article</th><th>Ce qu’il contient</th></tr>
+<tr><td class="fort">Registre des traitements</td><td>art. 30</td><td>quoi, pourquoi, sur quelle base légale, combien de temps</td></tr>
+<tr><td class="fort">Mesures de protection</td><td>art. 25 et 32</td><td>minimisation, chiffrement, masquage, audit, avec le fichier du code qui les met en œuvre</td></tr>
+<tr><td class="fort">Droits des personnes</td><td>art. 12 à 22</td><td>accès, effacement, opposition, décision automatisée</td></tr>
+<tr><td class="fort">Analyse d’impact (AIPD)</td><td>art. 35</td><td>risques pour les personnes et réponses apportées</td></tr>
+</table>
+</div>
+<div class="encart anim d2" style="margin-top:24px"><h4>Le lien avec le code</h4><p>Chaque mesure renvoie au fichier qui l’applique : HMAC de la carte (M1), pgcrypto, masquage et audit (M2), entrepôt sans donnée personnelle (M3).</p></div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span><span role="button" tabindex="0" data-go="m4-d-secours">Suivant : la version de secours →</span></div>
+<aside>Les données Sparkov sont fictives, mais nous avons écrit le dossier RGPD comme si FraudGuard était utilisé par une vraie banque. Quatre documents : le registre des traitements, les mesures de protection, les droits des personnes et l’analyse d’impact. Chaque mesure renvoie au fichier du dépôt qui la met en œuvre, ce qui montre que la conformité est dans le code et pas seulement sur le papier.</aside>
+</section>
+
+<section class="slide m4" id="m4-d-secours" data-kind="detail" data-parent="m4-role">
+<p class="sur">M4-16 · Version de secours</p>
+<h2>Si la plateforme ne répond pas, la démo continue</h2>
+<div class="stats anim d1" style="margin-top:32px">
+<div class="stat"><p>Où</p><b>Streamlit Community Cloud</b><em>gratuit, un simple lien</em></div>
+<div class="stat"><p>Quoi</p><b>Les 14 pages</b><em>selon le rôle choisi à l’entrée</em></div>
+<div class="stat"><p>Données</p><b>Inventées</b><em>sans API ni Keycloak</em></div>
+</div>
+<div class="encart anim d2" style="margin-top:32px"><h4>Pourquoi</h4><p>Le jour de la soutenance, le réseau ou le serveur peut tomber : on bascule tout de suite sur ce lien, sans perdre la démonstration.</p></div>
+<div class="encart anim d3" style="margin-top:32px"><h4>Le lien</h4><p><a class="url" href="https://fraudguard-maroua.streamlit.app" target="_blank" rel="noopener">https://fraudguard-maroua.streamlit.app</a></p></div>
+<div class="pied"><span role="button" tabindex="0" data-back>← Retour</span></div>
+<aside>J’ai préparé une version de secours du site, en mode démo, mise en ligne gratuitement sur Streamlit Community Cloud. Elle montre les 14 pages, selon le rôle choisi, avec des données inventées, sans API ni Keycloak. Si la plateforme ne répond pas pendant la soutenance, on bascule sur ce lien.</aside>
 </section>
