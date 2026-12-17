@@ -22,9 +22,9 @@
 <div class="carte anim d2" role="button" tabindex="0" data-go="m4-d-alertes"><p>M4-01 · M4-04</p><h3>Alertes <span>→</span></h3><p>Contrat JSON Schema ; une alerte MongoDB par paiement en 3‑D Secure ou refusé, sans doublon.</p></div>
 <div class="carte anim d2" role="button" tabindex="0" data-go="m4-d-superset"><p>M4-11</p><h3>Superset <span>→</span></h3><p>9 indicateurs : paiements, taux de fraude, coût, latence p95, décisions, précision et rappel du modèle.</p></div>
 <div class="carte anim d3" role="button" tabindex="0" data-go="m4-d-rgpd"><p>RGPD, avec M2</p><h3>Dossier RGPD <span>→</span></h3><p>Registre des traitements, mesures de protection, droits des personnes, analyse d’impact.</p></div>
-<div class="carte anim d3" role="button" tabindex="0" data-go="m4-d-secours"><p>M4-16</p><h3>Version de secours <span>→</span></h3><p>Le site en mode démo, pages 1 à 4, sur Streamlit Community Cloud si la plateforme ne répond pas.</p></div>
+<div class="carte anim d3" role="button" tabindex="0" data-go="m4-d-secours"><p>M4-16</p><h3>Version de secours <span>→</span></h3><p>Le site complet en mode démo, sur Streamlit Community Cloud si la plateforme ne répond pas.</p></div>
 </div>
-<a class="site anim d3" href="https://marouaamiri-fraudguard-appmain-featurem4-16-version-de-s-sv4eb4.streamlit.app" target="_blank" rel="noopener">Ouvrir le site de démonstration ↗</a>
+<a class="site anim d3" href="https://fraudguard-maroua.streamlit.app" target="_blank" rel="noopener">Ouvrir le site de démonstration ↗</a>
 <aside>Ma partie est ce que voient les analystes. Le site Streamlit se connecte par Keycloak et se déconnecte seul après 15 minutes. Il ne fait jamais de masquage lui-même : il affiche ce que l’API lui renvoie. Le service des alertes lit les décisions dans Kafka et crée une alerte dans MongoDB pour chaque paiement en 3‑D Secure ou refusé, selon un contrat JSON Schema. Superset présente 9 indicateurs à partir de l’entrepôt de Manel. J’ai aussi rédigé le dossier RGPD avec Achraf, et préparé une version de secours en ligne pour la soutenance.</aside>
 </section>
 
@@ -142,11 +142,11 @@
 <h2>Si la plateforme ne répond pas, la démo continue</h2>
 <div class="stats anim d1" style="margin-top:32px">
 <div class="stat"><p>Où</p><b>Streamlit Community Cloud</b><em>gratuit, un simple lien</em></div>
-<div class="stat"><p>Quoi</p><b>Pages 1 à 4</b><em>tableau de bord, tester, clients, scénarios</em></div>
+<div class="stat"><p>Quoi</p><b>Les 14 pages</b><em>selon le rôle choisi à l’entrée</em></div>
 <div class="stat"><p>Données</p><b>Inventées</b><em>sans API ni Keycloak</em></div>
 </div>
 <div class="encart anim d2" style="margin-top:32px"><h4>Pourquoi</h4><p>Le jour de la soutenance, le réseau ou le serveur peut tomber : on bascule tout de suite sur ce lien, sans perdre la démonstration.</p></div>
-<div class="encart anim d3" style="margin-top:32px"><h4>Le lien</h4><p><a class="url" href="https://marouaamiri-fraudguard-appmain-featurem4-16-version-de-s-sv4eb4.streamlit.app" target="_blank" rel="noopener">https://marouaamiri-fraudguard-appmain-featurem4-16-version-de-s-sv4eb4.streamlit.app</a></p></div>
+<div class="encart anim d3" style="margin-top:32px"><h4>Le lien</h4><p><a class="url" href="https://fraudguard-maroua.streamlit.app" target="_blank" rel="noopener">https://fraudguard-maroua.streamlit.app</a></p></div>
 <div class="pied"><span role="button" tabindex="0" data-back>← Retour</span></div>
-<aside>J’ai préparé une version de secours du site, en mode démo, mise en ligne gratuitement sur Streamlit Community Cloud. Elle montre les pages 1 à 4 avec des données inventées, sans API ni Keycloak. Si la plateforme ne répond pas pendant la soutenance, on bascule sur ce lien.</aside>
+<aside>J’ai préparé une version de secours du site, en mode démo, mise en ligne gratuitement sur Streamlit Community Cloud. Elle montre les 14 pages, selon le rôle choisi, avec des données inventées, sans API ni Keycloak. Si la plateforme ne répond pas pendant la soutenance, on bascule sur ce lien.</aside>
 </section>
