@@ -104,7 +104,7 @@ def test_alertes_demo_respectent_le_contrat():
 def test_format_affichage():
     assert montant(1234.5) == "1 234.50 $"
     assert pourcentage(0.0052, 2) == "0.52 %"
-    assert date_ms(1764510000000) == "30/11/2025 14:40"
+    assert date_ms(1764510000000) == "30/11/2025 13:40"  # heure locale du porteur, sans conversion
     assert date_iso("2026-11-30T13:40:00Z") == "30/11/2026 14:40"
     assert carte_courte("9f2c41d0a7b3e5f6c8d9e0f1a2b3c4d5") == "9f2c41…c4d5"
 

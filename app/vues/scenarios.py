@@ -1,77 +1,81 @@
-"""Scénarios : quelques paiements typiques rejoués d'un clic, pour montrer le modèle en démo (POST /score)."""
+"""Scénarios (M4-06) : les 5 scénarios de fraude de M5-06 (ml/scenarios.py), rejoués d'un clic sur POST /score.
+
+Chaque scénario envoie d'abord 30 jours de paiements ordinaires (la carte a un passé, comme une vraie carte),
+puis les étapes à montrer. Seules les étapes sont affichées, avec la décision attendue par Karim (M5-06).
+Les heures sont l'heure locale du porteur, sans conversion (docs/donnees.md § 5).
+"""
 
 import html
-import uuid
-from datetime import datetime, timedelta
 
 import streamlit as st
 
 from app import design, session, ui
 from app.client import ApiError
+from ml.scenarios import SCENARIOS, construire
 
 session.exiger("testeur")
 api = session.api()
-design.entete("clapperboard-play", "Scénarios", "Une suite de paiements sur une carte de test, "
-              "rejouée d'un clic, pour voir comment le modèle réagit.", "beurre")
-
-
-def paiement(carte, montant, categorie, heures_avant=0.0, distance=10.0, heure=None):
-    quand = datetime.now(ui.PARIS) - timedelta(hours=heures_avant)
-    if heure is not None:
-        quand = quand.replace(hour=heure, minute=12)
-    return {"transaction_id": uuid.uuid4().hex, "card_id": carte, "event_time": int(quand.timestamp() * 1000),
-            "amount": montant, "category": categorie, "merchant": "Kirlin and Sons", "merch_lat": 48.62,
-            "merch_long": 2.44, "distance_km": distance, "city_pop": 52_000, "schema_version": 1}
-
-
-SCENARIOS = {
-    "normal": ("coffee", "menthe", "Une journée normale",
-               "Courses, essence, restaurant : des montants habituels, près de chez soi.",
-               lambda c: [paiement(c, 54.3, "grocery_pos", 6), paiement(c, 38.0, "gas_transport", 4),
-                          paiement(c, 27.9, "food_dining", 1)]),
-    "nuit": ("moon-stars", "lavande", "Achat de nuit en ligne",
-             "Après quelques petits achats, un gros paiement en ligne à 3 h du matin.",
-             lambda c: [paiement(c, 22.0, "grocery_pos", 30), paiement(c, 18.5, "food_dining", 26),
-                        paiement(c, 949.0, "shopping_net", heure=3)]),
-    "loin": ("plane", "rose", "Carte utilisée loin de chez soi",
-             "Plusieurs paiements rapprochés à plus de 800 km du domicile.",
-             lambda c: [paiement(c, 120.0, "shopping_pos", 0.5, distance=850),
-                        paiement(c, 310.0, "shopping_pos", 0.3, distance=860),
-                        paiement(c, 480.0, "misc_pos", 0.1, distance=870)]),
-}
+design.entete("clapperboard-play", "Scénarios", "Cinq situations typiques de Sparkov, rejouées sur une carte de "
+              "test : le modèle a d'abord 30 jours d'historique, puis on regarde ses décisions.", "beurre")
 
 lancer = None
-for col, (cle, (icone, teinte, titre, texte, _)) in zip(st.columns(3), SCENARIOS.items(), strict=True):
-    with col, st.container(key=f"carte_scenario_{cle}"):
-        fond, encre = design.TEINTES[teinte]
-        st.html(f'<div class="fg-entete-icone" style="background:{fond};color:{encre};margin-bottom:.9rem">'
-                f'{design.icone(icone)}</div><div style="font-weight:700;font-size:1.02rem">{html.escape(titre)}</div>'
-                f'<p class="fg-doux" style="min-height:3.2em">{html.escape(texte)}</p>')
-        if st.button("Lancer", key=f"lancer_{cle}", type="primary", use_container_width=True, icon=":material/play_arrow:"):
-            lancer = cle
+noms = list(SCENARIOS)
+for ligne in (noms[:3], noms[3:]):
+    for col, nom in zip(st.columns(3), ligne, strict=False):
+        s = SCENARIOS[nom]
+        with col, st.container(key=f"carte_scenario_{nom}"):
+            fond, encre = design.TEINTES.get(s["teinte"], design.TEINTES["gris"])
+            nb = len(s["etapes"])
+            st.html(f'<div class="fg-entete-icone" style="background:{fond};color:{encre};margin-bottom:.9rem">'
+                    f'{design.icone(s["icone"])}</div><div style="font-weight:700;font-size:1.02rem">'
+                    f'{html.escape(s["titre"])}</div><p class="fg-doux" style="min-height:5.4em">'
+                    f'{html.escape(s["texte"])}</p>')
+            if st.button(f"Lancer · {nb} paiement{'s' if nb > 1 else ''}", key=f"lancer_{nom}", type="primary",
+                         use_container_width=True, icon=":material/play_arrow:"):
+                lancer = nom
 
 if lancer is None:
     st.stop()
 
-icone, teinte, titre, _, fabrique = SCENARIOS[lancer]
-carte = f"scenario-{uuid.uuid4().hex[:8]}"
-etapes = []
-for tx in fabrique(carte):
+s = SCENARIOS[lancer]
+paiements = construire(lancer)
+barre = st.progress(0.0, text="Historique de la carte (30 jours)…")
+resultats = []
+for i, p in enumerate(paiements, start=1):
     try:
-        etapes.append((tx, api.score(tx)))
+        r = api.score(p["tx"])
     except ApiError as e:
+        barre.empty()
         session.afficher_erreur(e)
         st.stop()
+    if p["role"] == "etape":
+        resultats.append((p, r))
+    barre.progress(i / len(paiements), text="Historique de la carte (30 jours)…" if p["role"] == "historique"
+                   else f"Étape {len(resultats)} sur {len(s['etapes'])}")
+barre.empty()
 
+conformes = sum(1 for p, r in resultats if ui.est_conforme(r["decision"], p["attendu"]))
 with st.container(key="carte_resultat_scenario"):
-    design.titre_carte(icone, f"Résultat · {titre}")
-    for tx, r in etapes:
-        teinte_d = design.TEINTE_DECISION.get(r["decision"], "gris")
+    design.titre_carte(s["icone"], f"Résultat · {s['titre']}")
+    st.html('<div class="fg-ligne" style="margin-bottom:.6rem">'
+            + design.pastille(f"{conformes} étape(s) sur {len(resultats)} comme attendu",
+                              "menthe" if conformes == len(resultats) else "peche", "check-circle")
+            + design.pastille(f"{len(paiements) - len(resultats)} paiements d'historique envoyés", "gris", "time-past")
+            + "</div>")
+    for p, r in resultats:
+        tx = p["tx"]
         g, m, d = st.columns([2, 3, 2], vertical_alignment="center")
         g.html(f'<div style="font-weight:700">{html.escape(ui.montant(tx["amount"]))}</div>'
-               f'<div class="fg-doux">{html.escape(ui.date_ms(tx["event_time"]))} · {html.escape(ui.categorie(tx["category"]))}'
-               f' · {tx["distance_km"]:.0f} km</div>')
+               f'<div class="fg-doux">{html.escape(ui.date_ms(tx["event_time"]))} · '
+               f'{html.escape(ui.categorie(tx["category"]))} · {tx["distance_km"]:.0f} km</div>')
         m.html(design.raisons(r["raisons"][:1]))
-        d.html('<div style="text-align:right">' + design.pastille(
-            f'{ui.DECISIONS.get(r["decision"], r["decision"])} · {r["score"]:.2f}', teinte_d) + "</div>")
-    st.caption(f"Carte de test : {carte}")
+        teinte = design.TEINTE_DECISION.get(r["decision"], "gris")
+        attendu = "alerte attendue" if p["attendu"] == "alerte" else "accepté attendu"
+        d.html('<div style="text-align:right">'
+               + design.pastille(f'{ui.DECISIONS.get(r["decision"], r["decision"])} · {r["score"]:.3f}', teinte)
+               + f'<div class="fg-doux" style="margin-top:.3rem">{"✓" if ui.est_conforme(r["decision"], p["attendu"]) else "✗"} '
+               f"{attendu}</div></div>")
+    st.caption(f"Carte de test : {paiements[0]['tx']['card_id']} · modèle {resultats[-1][1]['model_version']}")
+    if session.config().demo:
+        st.caption("Mode démo : les décisions viennent d'une règle simple, pas du modèle de Karim. Les résultats "
+                   "attendus sont ceux du vrai modèle (ml/resultats/scenarios.md).")

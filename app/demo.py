@@ -21,7 +21,6 @@ from datetime import UTC, datetime, timedelta
 
 from app.auth import ADMIN_ROLE, ROLE_LEVELS
 from app.client import ApiError
-from app.ui import PARIS
 
 PRENOMS = ["Camille", "Louis", "Inès", "Hugo", "Léa", "Nathan", "Sarah", "Yanis", "Chloé", "Adam", "Jade", "Malik"]
 NOMS = ["Martin", "Bernard", "Petit", "Durand", "Leroy", "Moreau", "Simon", "Laurent", "Michel", "Garcia", "Roux", "Benali"]
@@ -104,7 +103,7 @@ class DemoApi:
         r = self._rnd
         nuit = r.random() < 0.15
         if nuit:
-            quand = quand.astimezone(PARIS).replace(hour=r.choice([1, 2, 3, 4]))
+            quand = quand.replace(hour=r.choice([1, 2, 3, 4]))  # heure locale du porteur
         gros = r.random() < 0.12
         return {
             "transaction_id": hashlib.md5(f"{card_id}{quand}{r.random()}".encode()).hexdigest(),
@@ -128,7 +127,7 @@ class DemoApi:
         if carte and carte["statut"] == "bloquee":
             return self._resultat(tx, 1.0, [{"feature": "carte_bloquee", "impact": 1.0,
                                              "libelle": "Carte déjà bloquée"}], debut)
-        heure = datetime.fromtimestamp(tx["event_time"] / 1000, PARIS).hour
+        heure = datetime.fromtimestamp(tx["event_time"] / 1000, UTC).hour  # sans conversion (docs/donnees.md § 5)
         moyenne = self._moyenne_carte(tx["card_id"]) or 60.0
         ratio = tx["amount"] / max(moyenne, 1)
         candidats = [
@@ -283,7 +282,7 @@ class DemoApi:
         calcule_le = _iso(_maintenant())
 
         def jour(t: dict) -> str:
-            return datetime.fromtimestamp(t["event_time"] / 1000, PARIS).date().isoformat()
+            return datetime.fromtimestamp(t["event_time"] / 1000, UTC).date().isoformat()
 
         def agreger(lignes: list[dict]) -> dict:
             n = len(lignes)
