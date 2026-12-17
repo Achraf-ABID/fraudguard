@@ -28,7 +28,10 @@ with formulaire, st.container(key="carte_formulaire"), st.form("paiement", borde
     design.titre_carte("credit-card", "Le paiement")
     c1, c2 = st.columns(2)
     montant = c1.number_input("Montant ($)", min_value=0.01, value=42.50, step=10.0)
-    quand = c2.time_input("Heure", value=datetime.now(ui.PARIS).time().replace(second=0, microsecond=0))
+    # Heure par défaut figée à l'ouverture : si elle suivait l'horloge, Streamlit effacerait l'heure saisie
+    heure = st.session_state.setdefault("heure_par_defaut",
+                                        datetime.now(ui.PARIS).time().replace(second=0, microsecond=0))
+    quand = c2.time_input("Heure", value=heure)
     categorie = st.selectbox("Commerce", list(ui.CATEGORIES), format_func=ui.categorie,
                              index=list(ui.CATEGORIES).index("grocery_pos"))
     commercant = st.text_input("Commerçant", value="Rippin, Kub and Mann")
